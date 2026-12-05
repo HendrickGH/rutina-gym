@@ -14,6 +14,15 @@ import type { SessionCalorieEstimate } from '../utils/calories';
 import type { DayCompletionStats } from '../utils/storage';
 import { formatCountdown } from '../utils/time';
 
+interface RoutinePinnedStatusProps {
+  day: DayRoutine;
+  stats: DayCompletionStats;
+  dailyTimeMetric: DailyTimeMetrics;
+  isRestTimerRunning: boolean;
+  onToggleRoutineTimer: () => void;
+  onResetRoutineTimer: () => void;
+}
+
 interface DayHeaderProgressProps {
   day: DayRoutine;
   isToday: boolean;
@@ -25,10 +34,6 @@ interface DayHeaderProgressProps {
   hasBodyWeightLogged: boolean;
   isOnline: boolean;
   hasPendingGistSync: boolean;
-  dailyTimeMetric: DailyTimeMetrics;
-  isRestTimerRunning: boolean;
-  onToggleRoutineTimer: () => void;
-  onResetRoutineTimer: () => void;
   onChangeActiveMinutes: (minutes: number) => void;
   onOpenSummary: () => void;
   onResetDay: () => void;
@@ -52,6 +57,153 @@ const PROGRESS_BAR_MAP: Record<DayRoutine['category'], string> = {
   rest: 'bg-[#757A84]',
 };
 
+export function RoutinePinnedStatus({
+  day,
+  stats,
+  dailyTimeMetric,
+  isRestTimerRunning,
+  onToggleRoutineTimer,
+  onResetRoutineTimer,
+}: RoutinePinnedStatusProps) {
+  if (day.category === 'rest' || stats.totalCount === 0) {
+    return null;
+  }
+
+  const unitLabel = day.category === 'cardio' ? 'bloques' : 'ejercicios';
+
+  return (
+    <div className="mt-2.5 border-t border-[var(--divider-hairline)] pt-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Timer
+            className="h-4 w-4 text-[var(--ink-primary)]"
+            aria-hidden="true"
+          />
+          <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+            Cronómetro de rutina
+          </span>
+          {dailyTimeMetric.isRunning && isRestTimerRunning && (
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#0369A1]">
+              · En reposo
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {(dailyTimeMetric.activeSeconds > 0 ||
+            dailyTimeMetric.restSeconds > 0 ||
+            dailyTimeMetric.isRunning) && (
+            <button
+              type="button"
+              onClick={onResetRoutineTimer}
+              aria-label="Reiniciar cronómetro de rutina"
+              title="Reiniciar cronómetro"
+              className="tactile-btn btn-ghost h-11 w-11"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onToggleRoutineTimer}
+            className={[
+              'tactile-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold',
+              dailyTimeMetric.isRunning
+                ? 'border border-[#C25E00] text-[#C25E00] hover:bg-[#C25E00]/5'
+                : 'bg-[#111315] text-white hover:bg-[#23262A]',
+            ].join(' ')}
+          >
+            {dailyTimeMetric.isRunning ? (
+              <>
+                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Pausar rutina</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {dailyTimeMetric.activeSeconds > 0 ||
+                  dailyTimeMetric.restSeconds > 0
+                    ? 'Reanudar rutina'
+                    : 'Iniciar rutina'}
+                </span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-2 grid grid-cols-2 gap-4">
+        <div>
+          <span className="block text-[12px] font-medium text-[var(--ink-secondary)]">
+            Tiempo activo
+          </span>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="font-display text-[32px] font-bold leading-none tracking-wide text-[var(--ink-primary)] tabular-nums sm:text-[36px]">
+              {formatCountdown(dailyTimeMetric.activeSeconds)}
+            </span>
+            <span className="font-mono text-[12px] text-[var(--ink-secondary)] tabular-nums">
+              {Math.floor(dailyTimeMetric.activeSeconds / 60)} min
+            </span>
+          </div>
+        </div>
+
+        <div className="pl-4">
+          <span className="block text-[12px] font-medium text-[var(--ink-secondary)]">
+            Tiempo en reposo
+          </span>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="font-display text-[32px] font-bold leading-none tracking-wide text-[#0369A1] tabular-nums sm:text-[36px]">
+              {formatCountdown(dailyTimeMetric.restSeconds)}
+            </span>
+            <span className="font-mono text-[12px] text-[var(--ink-secondary)] tabular-nums">
+              {Math.floor(dailyTimeMetric.restSeconds / 60)} min
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-2.5">
+        <div className="flex items-baseline justify-between gap-2 text-[13px]">
+          <span className="font-medium text-[var(--ink-primary)] tabular-nums">
+            {stats.completedCount} / {stats.totalCount} {unitLabel} completados
+          </span>
+          <span
+            className={[
+              'font-mono text-[13px] font-semibold tabular-nums',
+              stats.isFullyCompleted
+                ? 'text-[#15803D]'
+                : 'text-[var(--ink-secondary)]',
+            ].join(' ')}
+          >
+            {stats.percentage}%
+          </span>
+        </div>
+
+        <div
+          role="progressbar"
+          aria-valuenow={stats.percentage}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Progreso diario"
+          className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-[var(--divider-hairline)]"
+        >
+          <div
+            className={[
+              'h-full rounded-full transition-[width] duration-200 ease-out',
+              stats.isFullyCompleted
+                ? 'bg-[#16A34A]'
+                : PROGRESS_BAR_MAP[day.category],
+            ].join(' ')}
+            style={{ width: `${stats.percentage}%` }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function DayHeaderProgress({
   day,
   isToday,
@@ -63,10 +215,6 @@ export function DayHeaderProgress({
   hasBodyWeightLogged,
   isOnline,
   hasPendingGistSync,
-  dailyTimeMetric,
-  isRestTimerRunning,
-  onToggleRoutineTimer,
-  onResetRoutineTimer,
   onChangeActiveMinutes,
   onOpenSummary,
   onResetDay,
@@ -97,7 +245,6 @@ export function DayHeaderProgress({
     onChangeActiveMinutes(clamped);
   };
 
-  const unitLabel = day.category === 'cardio' ? 'bloques' : 'ejercicios';
   const showProgress = day.category !== 'rest' && stats.totalCount > 0;
 
   return (
@@ -164,7 +311,7 @@ export function DayHeaderProgress({
       </p>
 
       {!isToday && todayDayLabel && day.category !== 'rest' && (
-        <p className="mt-3.5 flex items-start gap-2 border-l-2 border-[#C25E00] pl-3 text-[13px] leading-snug text-[var(--ink-secondary)]">
+        <p className="mt-3.5 flex items-start gap-2 pl-3 text-[13px] leading-snug text-[var(--ink-secondary)]">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C25E00]" aria-hidden="true" />
           <span>
             Estás viendo <strong className="text-[var(--ink-primary)]">{day.fullLabel}</strong>, aunque hoy es {todayDayLabel}. Si registras series aquí se guardarán como sesión realizada hoy.
@@ -172,105 +319,9 @@ export function DayHeaderProgress({
         </p>
       )}
 
-      {/* Daily Routine Stopwatch — monumental condensed numerals directly on paper */}
-      {showProgress && (
-        <div className="mt-5 border-t border-[var(--divider-hairline)] pt-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Timer
-                className="h-4 w-4 text-[var(--ink-primary)]"
-                aria-hidden="true"
-              />
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-                Cronómetro de rutina
-              </span>
-              {dailyTimeMetric.isRunning && isRestTimerRunning && (
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#0369A1]">
-                  · En reposo
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {(dailyTimeMetric.activeSeconds > 0 ||
-                dailyTimeMetric.restSeconds > 0 ||
-                dailyTimeMetric.isRunning) && (
-                <button
-                  type="button"
-                  onClick={onResetRoutineTimer}
-                  aria-label="Reiniciar cronómetro de rutina"
-                  title="Reiniciar cronómetro"
-                  className="tactile-btn btn-ghost h-11 w-11"
-                >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={onToggleRoutineTimer}
-                className={[
-                  'tactile-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold',
-                  dailyTimeMetric.isRunning
-                    ? 'border border-[#C25E00] text-[#C25E00] hover:bg-[#C25E00]/5'
-                    : 'bg-[#111315] text-white hover:bg-[#23262A]',
-                ].join(' ')}
-              >
-                {dailyTimeMetric.isRunning ? (
-                  <>
-                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Pausar rutina</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      {dailyTimeMetric.activeSeconds > 0 ||
-                      dailyTimeMetric.restSeconds > 0
-                        ? 'Reanudar rutina'
-                        : 'Iniciar rutina'}
-                    </span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-4">
-            <div>
-              <span className="block text-[12px] font-medium text-[var(--ink-secondary)]">
-                Tiempo activo
-              </span>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-display text-[40px] font-bold leading-none tracking-wide text-[var(--ink-primary)] tabular-nums">
-                  {formatCountdown(dailyTimeMetric.activeSeconds)}
-                </span>
-                <span className="font-mono text-[12px] text-[var(--ink-secondary)] tabular-nums">
-                  {Math.floor(dailyTimeMetric.activeSeconds / 60)} min
-                </span>
-              </div>
-            </div>
-
-            <div className="border-l border-[var(--divider-hairline)] pl-4">
-              <span className="block text-[12px] font-medium text-[var(--ink-secondary)]">
-                Tiempo en reposo
-              </span>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-display text-[40px] font-bold leading-none tracking-wide text-[#0369A1] tabular-nums">
-                  {formatCountdown(dailyTimeMetric.restSeconds)}
-                </span>
-                <span className="font-mono text-[12px] text-[var(--ink-secondary)] tabular-nums">
-                  {Math.floor(dailyTimeMetric.restSeconds / 60)} min
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Active & Resting Calorie Estimate */}
       {showProgress && stats.hasAnyCheck && (
-        <div className="mt-5 border-t border-[var(--divider-hairline)] pt-5">
+        <div className="mt-5 pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
               <Flame className="h-4 w-4 text-[#C25E00]" aria-hidden="true" />
@@ -320,7 +371,7 @@ export function DayHeaderProgress({
               )}
             </div>
 
-            <div className="border-l border-[var(--divider-hairline)] pl-4">
+            <div className="pl-4">
               <span className="block text-[12px] font-medium text-[var(--ink-secondary)]">
                 Reposo hasta {calorieEstimate.nextTrainingLabel}
               </span>
@@ -336,9 +387,9 @@ export function DayHeaderProgress({
           </div>
 
           <p className="mt-2.5 text-[12px] text-[var(--ink-secondary)]">
-            Base: {calorieEstimate.usedBodyWeightKg} kg ·{' '}
+            Base: {calorieEstimate.usedBodyWeightKg} kg ·{''}
             {calorieEstimate.usedHeightCm} cm
-            {!hasBodyWeightLogged && ' de referencia'} · Fórmula Mifflin-St Jeor en{' '}
+            {!hasBodyWeightLogged && 'de referencia'} · Fórmula Mifflin-St Jeor en{''}
             {calorieEstimate.hoursUntilNextWorkout}h.
           </p>
         </div>
@@ -347,7 +398,7 @@ export function DayHeaderProgress({
       {!isOnline && (
         <div
           role="status"
-          className="mt-4 flex items-start gap-2 border-l-2 border-[#C25E00] pl-3 text-[13px] font-medium text-[#C25E00]"
+          className="mt-4 flex items-start gap-2 pl-3 text-[13px] font-medium text-[#C25E00]"
         >
           <CloudOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
@@ -362,7 +413,7 @@ export function DayHeaderProgress({
         <div
           role="alertdialog"
           aria-label={`Confirmar reinicio de ${day.fullLabel}`}
-          className="mt-4 flex flex-col gap-3 border-l-2 border-[#B91C1C] pl-3.5 py-1 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-4 flex flex-col gap-3 pl-3.5 py-1 sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="text-[13px] font-medium text-[#B91C1C]">
             ¿Limpiar todos los checks de {day.fullLabel}? Tu historial guardado no se borra.
@@ -385,45 +436,6 @@ export function DayHeaderProgress({
             >
               Sí, reiniciar
             </button>
-          </div>
-        </div>
-      )}
-
-      {showProgress && (
-        <div className="mt-5 border-t border-[var(--divider-hairline)] pt-4">
-          <div className="flex items-baseline justify-between gap-2 text-[13px]">
-            <span className="font-medium text-[var(--ink-primary)] tabular-nums">
-              {stats.completedCount} / {stats.totalCount} {unitLabel} completados
-            </span>
-            <span
-              className={[
-                'font-mono text-[13px] font-semibold tabular-nums',
-                stats.isFullyCompleted
-                  ? 'text-[#15803D]'
-                  : 'text-[var(--ink-secondary)]',
-              ].join(' ')}
-            >
-              {stats.percentage}%
-            </span>
-          </div>
-
-          <div
-            role="progressbar"
-            aria-valuenow={stats.percentage}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Progreso diario"
-            className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-[var(--divider-hairline)]"
-          >
-            <div
-              className={[
-                'h-full rounded-full transition-[width] duration-200 ease-out',
-                stats.isFullyCompleted
-                  ? 'bg-[#16A34A]'
-                  : PROGRESS_BAR_MAP[day.category],
-              ].join(' ')}
-              style={{ width: `${stats.percentage}%` }}
-            />
           </div>
         </div>
       )}

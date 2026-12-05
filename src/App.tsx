@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CardioChecklist } from './components/CardioChecklist';
 import { CooldownBanner } from './components/CooldownBanner';
 import type { ComparisonUserDataset } from './components/CoupleComparisonPanel';
-import { DayHeaderProgress } from './components/DayHeaderProgress';
+import { DayHeaderProgress, RoutinePinnedStatus } from './components/DayHeaderProgress';
 import { DayNav } from './components/DayNav';
 import { ExerciseCard, type SetSlotTarget } from './components/ExerciseCard';
 import { ExerciseHistoryModal } from './components/ExerciseHistoryModal';
@@ -1645,9 +1645,18 @@ export function App({ mockMode = false }: { mockMode?: boolean }) {
         weeklyProgress={weeklyProgress}
         partnerPulse={partnerPulse}
         onSelectDay={setSelectedDay}
-        onOpenMenu={() => setMenuState({ isOpen: true, tab: 'weight' })}
-        onOpenCompare={() => setMenuState({ isOpen: true, tab: 'compare' })}
-      />
+        onOpenMenu={() => setMenuState({ isOpen: true, tab: 'weight'})}
+        onOpenCompare={() => setMenuState({ isOpen: true, tab: 'compare'})}
+      >
+        <RoutinePinnedStatus
+          day={currentRoutine}
+          stats={dayStats}
+          dailyTimeMetric={currentDailyTimeMetric}
+          isRestTimerRunning={activeTimer?.status === 'running'}
+          onToggleRoutineTimer={toggleRoutineTimer}
+          onResetRoutineTimer={resetRoutineTimer}
+        />
+      </DayNav>
 
       <main
         id="main-content"
@@ -1742,10 +1751,6 @@ export function App({ mockMode = false }: { mockMode?: boolean }) {
           hasBodyWeightLogged={latestWeightKg !== null}
           isOnline={isOnline}
           hasPendingGistSync={hasActivePendingGistSync}
-          dailyTimeMetric={currentDailyTimeMetric}
-          isRestTimerRunning={activeTimer?.status === 'running'}
-          onToggleRoutineTimer={toggleRoutineTimer}
-          onResetRoutineTimer={resetRoutineTimer}
           onChangeActiveMinutes={(mins) => {
             markLocalMutation();
             setManualDurationByDay((prev) => ({

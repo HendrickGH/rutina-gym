@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Check, User } from 'lucide-react';
 import type {
   DayKey,
@@ -21,6 +22,7 @@ interface DayNavProps {
   onSelectDay: (key: DayKey) => void;
   onOpenMenu: () => void;
   onOpenCompare?: () => void;
+  children?: ReactNode;
 }
 
 const CATEGORY_DOT_CLASS: Record<DayRoutine['category'], string> = {
@@ -39,6 +41,7 @@ export function DayNav({
   onSelectDay,
   onOpenMenu,
   onOpenCompare,
+  children,
 }: DayNavProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--divider-hairline)] bg-[#F8F8F6]/95 backdrop-blur-md">
@@ -155,31 +158,8 @@ export function DayNav({
           })}
         </nav>
 
-        <div className="mt-2 flex items-center justify-between gap-2 text-[12px] text-[var(--ink-secondary)]">
-          <div className="flex items-center gap-3.5">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-[#C25E00]"
-                aria-hidden="true"
-              />
-              Fuerza
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-[#0369A1]"
-                aria-hidden="true"
-              />
-              Cardio
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-[#9498A0]"
-                aria-hidden="true"
-              />
-              Descanso
-            </span>
-          </div>
-          {selectedDay !== todayKey && (
+        {selectedDay !== todayKey && (
+          <div className="mt-2 flex items-center justify-end">
             <button
               type="button"
               onClick={() => onSelectDay(todayKey)}
@@ -187,8 +167,10 @@ export function DayNav({
             >
               Volver a hoy
             </button>
-          )}
-        </div>
+          </div>
+        )}
+
+        {children}
       </div>
     </header>
   );
