@@ -17,11 +17,11 @@ export interface MuscleInfoMeta {
 
 export const MUSCLE_META: Record<MuscleSlug, MuscleInfoMeta> = {
   chest: { slug: 'chest', label: 'Pecho', group: 'Pecho' },
-  'upper-back': { slug: 'upper-back', label: 'Dorsal y espalda alta', group: 'Espalda' },
+  'upper-back' : { slug: 'upper-back', label: 'Dorsal y espalda alta', group: 'Espalda' },
   trapezius: { slug: 'trapezius', label: 'Trapecio', group: 'Espalda' },
-  'lower-back': { slug: 'lower-back', label: 'Espalda baja lumbar', group: 'Espalda' },
-  'front-deltoids': { slug: 'front-deltoids', label: 'Deltoides anterior / lateral', group: 'Hombros' },
-  'back-deltoids': { slug: 'back-deltoids', label: 'Deltoides posterior', group: 'Hombros' },
+  'lower-back' : { slug: 'lower-back', label: 'Espalda baja lumbar', group: 'Espalda' },
+  'front-deltoids' : { slug: 'front-deltoids', label: 'Deltoides anterior / lateral', group: 'Hombros' },
+  'back-deltoids' : { slug: 'back-deltoids', label: 'Deltoides posterior', group: 'Hombros' },
   biceps: { slug: 'biceps', label: 'Bíceps', group: 'Bíceps' },
   triceps: { slug: 'triceps', label: 'Tríceps', group: 'Tríceps' },
   forearm: { slug: 'forearm', label: 'Antebrazo', group: 'Brazos' },
@@ -33,8 +33,8 @@ export const MUSCLE_META: Record<MuscleSlug, MuscleInfoMeta> = {
   adductor: { slug: 'adductor', label: 'Aductores', group: 'Aductores' },
   abductors: { slug: 'abductors', label: 'Abductores / Glúteo medio', group: 'Glúteos' },
   calves: { slug: 'calves', label: 'Pantorrillas y gastrocnemio', group: 'Pantorrillas' },
-  'left-soleus': { slug: 'left-soleus', label: 'Sóleo de pantorrilla', group: 'Pantorrillas' },
-  'right-soleus': { slug: 'right-soleus', label: 'Sóleo de pantorrilla', group: 'Pantorrillas' },
+  'left-soleus' : { slug: 'left-soleus', label: 'Sóleo de pantorrilla', group: 'Pantorrillas' },
+  'right-soleus' : { slug: 'right-soleus', label: 'Sóleo de pantorrilla', group: 'Pantorrillas' },
 };
 
 export interface MuscleWorkloadStat {

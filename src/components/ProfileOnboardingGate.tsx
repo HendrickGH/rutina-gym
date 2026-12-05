@@ -28,13 +28,13 @@ export function ProfileOnboardingGate({
           Elige tu perfil para este dispositivo. Esta selección queda guardada de forma permanente y carga tu rutina personal.
         </p>
 
-        <div className="mt-8 divide-y divide-[var(--divider-hairline)] border-y border-[var(--divider-hairline)]">
+        <div className="mt-8">
           <button
             type="button"
             onClick={() => onSelectProfile('perfil-1')}
             className="tactile-btn group flex min-h-[76px] w-full items-center justify-between gap-4 py-4 text-left"
           >
-            <div className="min-w-0 border-l-2 border-[#C25E00] pl-3.5">
+            <div className="min-w-0 pl-3.5">
               <span className="block text-[18px] font-semibold text-[var(--ink-primary)]">
                 Hendrick
               </span>
@@ -53,7 +53,7 @@ export function ProfileOnboardingGate({
             onClick={() => onSelectProfile('perfil-2')}
             className="tactile-btn group flex min-h-[76px] w-full items-center justify-between gap-4 py-4 text-left"
           >
-            <div className="min-w-0 border-l-2 border-[#0369A1] pl-3.5">
+            <div className="min-w-0 pl-3.5">
               <span className="block text-[18px] font-semibold text-[var(--ink-primary)]">
                 Ariana
               </span>

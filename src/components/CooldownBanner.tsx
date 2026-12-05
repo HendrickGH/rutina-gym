@@ -19,7 +19,7 @@ export function CooldownBanner({
   return (
     <section
       aria-label="Enfriamiento sugerido al terminar"
-      className="border-t border-[var(--divider-hairline)] pt-5"
+      className="pt-5"
     >
       <button
         type="button"
@@ -29,7 +29,7 @@ export function CooldownBanner({
       >
         <div className="flex min-w-0 items-center gap-3">
           <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--divider-hairline)] text-[#0369A1]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#EAEAE5] text-[#0369A1]"
             aria-hidden="true"
           >
             <Wind className="h-4 w-4" />

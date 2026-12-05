@@ -7,7 +7,6 @@ import {
   Disc,
   History,
   ImageOff,
-  Maximize2,
   Minus,
   NotebookPen,
   Plus,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { buildExerciseGifUrl, buildExerciseImageUrl } from '../data/routine';
+import { MediaTabs } from './MediaTabs';
 import type {
   ExerciseEffort,
   ExerciseItem,
@@ -64,7 +64,7 @@ interface ExerciseCardProps {
   activeTimer: {
     exerciseId: string;
     remainingSeconds: number;
-    status: 'running' | 'paused' | 'done';
+    status: 'running'|'paused'|'done';
   } | null;
   onToggleSet: (
     exerciseId: string,
@@ -75,7 +75,7 @@ interface ExerciseCardProps {
   onUpdateSetField: (
     exerciseId: string,
     slot: SetSlotTarget,
-    field: 'weight' | 'reps',
+    field: 'weight'|'reps',
     value: number | null
   ) => void;
   onApplySuggestion: (
@@ -103,9 +103,9 @@ const EFFORT_OPTIONS: Array<{
   label: string;
   sub: string;
 }> = [
-  { id: 'easy', label: 'Fácil', sub: 'RIR 3+' },
-  { id: 'solid', label: 'Justo', sub: 'RIR 1–2' },
-  { id: 'limit', label: 'Al límite', sub: 'RIR 0' },
+  { id: 'easy', label: 'Fácil', sub: 'RIR 3+'},
+  { id: 'solid', label: 'Justo', sub: 'RIR 1–2'},
+  { id: 'limit', label: 'Al límite', sub: 'RIR 0'},
 ];
 
 const REST_OPTIONS: RestSecondsOption[] = [60, 90, 120, 150];
@@ -165,7 +165,7 @@ export function ExerciseCard({
   const activeCheckedCount = workingSets.filter((slot) => slot.set.done).length;
 
   const showCollapsedView = isCompleted && isCollapsed;
-  const orderNumber = String(index + 1).padStart(2, '0');
+  const orderNumber = String(index + 1).padStart(2,'0');
   const isThisTimerActive = activeTimer?.exerciseId === exercise.id;
 
   const hasNewPr = workingSets.some(({ set }) => {
@@ -194,9 +194,9 @@ export function ExerciseCard({
         if (s.weight !== null && s.reps !== null) return `${s.weight}×${s.reps}`;
         if (s.weight !== null) return `${s.weight} ${unit}`;
         if (s.reps !== null) return `${s.reps}r`;
-        return '—';
+        return'—';
       })
-      .join(' · ');
+      .join('·');
     return `${formatDisplayDate(log.date)}: ${setsSummary} en ${unit}`;
   };
 
@@ -204,7 +204,7 @@ export function ExerciseCard({
     return (
       <article
         aria-label={`${exercise.name} — completado`}
-        className="border-t border-[var(--divider-hairline)] pt-4"
+        className="pt-4"
       >
         <button
           type="button"
@@ -277,7 +277,7 @@ export function ExerciseCard({
   return (
     <article
       aria-label={exercise.name}
-      className="border-t border-[var(--divider-hairline)] pt-6"
+      className="pt-6"
     >
       {/* Editorial Exercise Header: monumental Big Shoulders index, zero boxes */}
       <div className="flex items-start justify-between gap-2 pb-4">
@@ -399,64 +399,19 @@ export function ExerciseCard({
           )}
         </div>
 
-        {/* Underlined Media Mode Tabs + Ghost Zoom */}
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--divider-hairline)]">
-          <div
-            role="group"
-            aria-label={`Guía visual de ${exercise.name}`}
-            className="grid flex-1 grid-cols-3 gap-2"
-          >
-            <button
-              type="button"
-              aria-pressed={mediaMode === 'start'}
-              onClick={() => setMediaMode('start')}
-              className={[
-                'tactile-btn min-h-[44px] border-b-2 px-1 text-[13px] font-semibold transition-colors',
-                mediaMode === 'start'
-                  ? 'border-[#111315] text-[var(--ink-primary)]'
-                  : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
-              ].join(' ')}
-            >
-              Inicio
-            </button>
-            <button
-              type="button"
-              aria-pressed={mediaMode === 'end'}
-              onClick={() => setMediaMode('end')}
-              className={[
-                'tactile-btn min-h-[44px] border-b-2 px-1 text-[13px] font-semibold transition-colors',
-                mediaMode === 'end'
-                  ? 'border-[#111315] text-[var(--ink-primary)]'
-                  : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
-              ].join(' ')}
-            >
-              Fin
-            </button>
-            <button
-              type="button"
-              aria-pressed={mediaMode === 'gif'}
-              onClick={() => setMediaMode('gif')}
-              className={[
-                'tactile-btn min-h-[44px] border-b-2 px-1 text-[13px] font-semibold transition-colors',
-                mediaMode === 'gif'
-                  ? 'border-[#C25E00] text-[#C25E00]'
-                  : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
-              ].join(' ')}
-            >
-              GIF
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenZoom(exercise, mediaMode)}
-            aria-label={`Abrir zoom de ${exercise.name}`}
-            className="tactile-btn btn-ghost min-w-[44px] gap-1.5 px-2.5 text-[13px] font-medium"
-          >
-            <Maximize2 className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Zoom</span>
-          </button>
-        </div>
+        <MediaTabs
+          ariaLabel={`Guía visual de ${exercise.name}`}
+          items={[
+            { id: 'start', label: 'Inicio', accent: 'primary'},
+            { id: 'end', label: 'Fin', accent: 'primary' },
+            { id: 'gif', label: 'GIF', accent: 'gif'},
+          ]}
+          activeId={mediaMode}
+          onSelect={setMediaMode}
+          onZoom={() => onOpenZoom(exercise, mediaMode)}
+          zoomAriaLabel={`Abrir zoom de ${exercise.name}`}
+          layout="equal"
+        />
       </div>
 
       {/* Metrics, Cue, Overload, Notes & Ledger Sets */}
@@ -541,9 +496,9 @@ export function ExerciseCard({
           </div>
         </div>
 
-        {/* Inline Swap Selector ("Máquina ocupada") — border-l-2 + hairline list, zero box */}
+        {/* Inline Swap Selector ("Máquina ocupada") — + hairline list, zero box */}
         {showSwapPanel && (
-          <div className="space-y-2 border-l-2 border-[#0369A1] pl-3.5 py-0.5">
+          <div className="space-y-2 pl-3.5 py-0.5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[12px] font-semibold uppercase tracking-wider text-[#0369A1]">
                 ¿Máquina ocupada? Sustituir por hoy
@@ -561,7 +516,7 @@ export function ExerciseCard({
                 </button>
               )}
             </div>
-            <div className="divide-y divide-[var(--divider-hairline)]">
+            <div className="">
               {swapAlternatives.map((alt) => (
                 <button
                   key={alt.id}
@@ -591,7 +546,7 @@ export function ExerciseCard({
 
         {/* Inline Light Routine Customization — zero gray box */}
         {showCustomizePanel && (
-          <div className="space-y-3 border-l-2 border-[#111315] pl-3.5 py-0.5">
+          <div className="space-y-3 py-0.5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[12px] font-semibold uppercase tracking-wider text-[var(--ink-primary)]">
                 Personalizar este ejercicio
@@ -648,7 +603,7 @@ export function ExerciseCard({
               <span className="mb-1 block text-[12px] font-medium text-[var(--ink-secondary)]">
                 Descanso
               </span>
-              <div className="grid grid-cols-4 gap-2 border-b border-[var(--divider-hairline)]">
+              <div className="grid grid-cols-4 gap-2">
                 {REST_OPTIONS.map((sec) => (
                   <button
                     key={sec}
@@ -676,7 +631,7 @@ export function ExerciseCard({
         )}
 
         {/* Editorial Joint Cue directly on mineral paper */}
-        <div className="border-l-2 border-[#C25E00] py-0.5 pl-3">
+        <div className="py-0.5 pl-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C25E00]">
             Clave articular
           </p>
@@ -719,7 +674,7 @@ export function ExerciseCard({
                   overload.targetReps
                 )
               }
-              className="tactile-btn min-h-[44px] shrink-0 rounded-lg border border-[#111315] px-3 text-[12px] font-semibold text-[var(--ink-primary)] hover:bg-[#111315] hover:text-white"
+              className="tactile-btn btn-ghost min-h-[44px] shrink-0 px-3 text-[12px] font-semibold text-[var(--ink-primary)]"
             >
               Aplicar
             </button>
@@ -800,10 +755,10 @@ export function ExerciseCard({
                     )
                   }
                   className={[
-                    'tactile-btn flex min-h-[46px] min-w-[66px] items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-semibold',
+                    'tactile-btn flex min-h-[46px] min-w-[66px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold',
                     setItem.done
-                      ? 'border-[#C25E00] bg-[#C25E00] text-white'
-                      : 'border-[#C25E00]/45 text-[#C25E00] hover:border-[#C25E00]',
+                      ? 'border border-[#C25E00] bg-[#C25E00] text-white'
+                      : 'bg-[#EAEAE5] text-[#C25E00] hover:bg-[#E2E2DC]',
                   ].join(' ')}
                 >
                   <Check
@@ -935,10 +890,10 @@ export function ExerciseCard({
                     )
                   }
                   className={[
-                    'tactile-btn flex min-h-[46px] min-w-[66px] items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-semibold sm:text-[14px]',
+                    'tactile-btn flex min-h-[46px] min-w-[66px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold sm:text-[14px]',
                     setItem.done
-                      ? 'border-[#16A34A] bg-[#16A34A] text-white'
-                      : 'border-[var(--line-field)] text-[var(--ink-primary)] hover:border-[#111315]',
+                      ? 'border border-[#16A34A] bg-[#16A34A] text-white'
+                      : 'bg-[#EAEAE5] text-[var(--ink-primary)] hover:bg-[#E2E2DC]',
                   ].join(' ')}
                 >
                   <Check
@@ -1087,11 +1042,11 @@ export function ExerciseCard({
 
         {/* Light Effort / RIR Selector — underlined editorial tabs */}
         {activeCheckedCount > 0 && (
-          <div className="border-t border-[var(--divider-hairline)] pt-3">
+          <div className="pt-3">
             <p className="mb-1 text-[12px] font-medium text-[var(--ink-secondary)]">
               Sensación final para ajustar tu progresión:
             </p>
-            <div className="grid grid-cols-3 gap-2 border-b border-[var(--divider-hairline)]">
+            <div className="grid grid-cols-3 gap-2">
               {EFFORT_OPTIONS.map((opt) => {
                 const selected = effort === opt.id;
                 return (
@@ -1106,7 +1061,7 @@ export function ExerciseCard({
                       'tactile-btn flex min-h-[44px] flex-col items-center justify-center border-b-2 px-1 py-1 text-center transition-colors',
                       selected
                         ? opt.id === 'limit'
-                          ? 'border-[#C25E00] text-[#C25E00]'
+                          ? 'text-[#C25E00]'
                           : 'border-[#111315] text-[var(--ink-primary)]'
                         : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
                     ].join(' ')}
@@ -1129,10 +1084,10 @@ export function ExerciseCard({
           type="button"
           onClick={() => onStartRest(exercise)}
           className={[
-            'tactile-btn flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg border px-4 text-[14px] font-semibold transition-colors',
+            'tactile-btn flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-semibold transition-colors',
             isThisTimerActive
-              ? 'border-[#C25E00] text-[#C25E00] hover:bg-[#C25E00]/5'
-              : 'border-[var(--divider-hairline)] text-[var(--ink-primary)] hover:border-[#111315]',
+              ? 'border border-[#C25E00] text-[#C25E00] hover:bg-[#C25E00]/5'
+              : 'btn-ghost text-[var(--ink-primary)]',
           ].join(' ')}
         >
           <Timer className="h-4 w-4 shrink-0 text-[#C25E00]" aria-hidden="true" />
@@ -1144,7 +1099,7 @@ export function ExerciseCard({
             </span>
           ) : (
             <span>
-              Iniciar descanso ·{' '}
+              Iniciar descanso ·{''}
               <span className="font-mono tabular-nums">
                 {formatRestBadge(exercise.restSeconds)}
               </span>

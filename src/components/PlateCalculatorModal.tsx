@@ -70,7 +70,7 @@ export function PlateCalculatorModal({
         className="w-full max-w-md overflow-hidden rounded-xl bg-[#F8F8F6] shadow-[var(--shadow-floating)] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--divider-hairline)] p-4 sm:px-6">
+        <div className="flex items-start justify-between gap-3 p-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <Disc className="h-5 w-5 shrink-0 text-[#C25E00]" aria-hidden="true" />
             <div className="min-w-0">
@@ -139,7 +139,7 @@ export function PlateCalculatorModal({
             </div>
           </div>
 
-          <div className="border-t border-[var(--divider-hairline)] pt-4">
+          <div className="pt-4">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[13px] font-semibold text-[var(--ink-primary)]">
                 Discos por lado
@@ -156,7 +156,7 @@ export function PlateCalculatorModal({
                   : 'Ingresa un peso objetivo válido.'}
               </p>
             ) : (
-              <div className="mt-3 divide-y divide-[var(--divider-hairline)] border-t border-[var(--divider-hairline)]">
+              <div className="mt-3">
                 {result.perSide.map((item) => (
                   <div
                     key={item.plate}

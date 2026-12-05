@@ -27,7 +27,7 @@ export function CardioChecklist({
           <article
             key={block.id}
             aria-label={block.title}
-            className="space-y-4 border-t border-[var(--divider-hairline)] pt-5"
+            className="space-y-4 pt-5"
           >
             <button
               type="button"
@@ -37,17 +37,17 @@ export function CardioChecklist({
             >
               <span
                 className={[
-                  'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors',
+                  'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors',
                   isDone
-                    ? 'border-[#16A34A] bg-[#16A34A] text-white'
-                    : 'border-[var(--line-field)] text-[var(--ink-primary)]',
+                    ? 'border border-[#16A34A] bg-[#16A34A] text-white'
+                    : 'bg-[#EAEAE5] text-[var(--ink-primary)]',
                 ].join(' ')}
               >
                 {isDone ? (
                   <Check className="h-5 w-5 stroke-[2.75]" aria-hidden="true" />
                 ) : (
                   <span className="font-display text-[20px] font-bold leading-none">
-                    {String(index + 1).padStart(2, '0')}
+                    {String(index + 1).padStart(2,'0')}
                   </span>
                 )}
               </span>

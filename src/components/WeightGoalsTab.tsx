@@ -23,9 +23,9 @@ interface WeightGoalsTabProps {
   bodyWeightEntries: BodyWeightEntry[];
   bodyMeasurements: BodyMeasurementEntry[];
   onUpdateProfile: (next: UserProfileSettings) => void;
-  onAddBodyWeight: (entry: Omit<BodyWeightEntry, 'id'>) => void;
+  onAddBodyWeight: (entry: Omit<BodyWeightEntry,'id'>) => void;
   onDeleteBodyWeight: (id: string) => void;
-  onAddBodyMeasurement: (entry: Omit<BodyMeasurementEntry, 'id'>) => void;
+  onAddBodyMeasurement: (entry: Omit<BodyMeasurementEntry,'id'>) => void;
   onDeleteBodyMeasurement: (id: string) => void;
 }
 
@@ -37,14 +37,14 @@ const GOAL_LABELS: Record<FitnessGoalType, string> = {
 };
 
 const MEASUREMENT_FIELDS: Array<{
-  key: 'waistCm' | 'hipCm' | 'chestCm' | 'armCm' | 'thighCm';
+  key: 'waistCm'|'hipCm'|'chestCm'|'armCm'|'thighCm';
   label: string;
 }> = [
-  { key: 'waistCm', label: 'Cintura' },
-  { key: 'hipCm', label: 'Cadera' },
-  { key: 'chestCm', label: 'Pecho' },
-  { key: 'armCm', label: 'Brazo' },
-  { key: 'thighCm', label: 'Muslo' },
+  { key: 'waistCm', label: 'Cintura'},
+  { key: 'hipCm', label: 'Cadera'},
+  { key: 'chestCm', label: 'Pecho'},
+  { key: 'armCm', label: 'Brazo'},
+  { key: 'thighCm', label: 'Muslo'},
 ];
 
 function WeightTrendChart({
@@ -93,11 +93,11 @@ function WeightTrendChart({
   const targetY = targetWeight !== null ? getY(targetWeight) : null;
 
   return (
-    <div className="border-t border-[var(--divider-hairline)] pt-5">
+    <div className="pt-5">
       <div className="mb-2 flex items-center justify-between text-[12px] text-[var(--ink-secondary)]">
         <span>Tendencia en {recent.length} registros</span>
         <span className="font-mono tabular-nums">
-          {Math.min(...recent.map((e) => e.weight))} –{' '}
+          {Math.min(...recent.map((e) => e.weight))} –{''}
           {Math.max(...recent.map((e) => e.weight))} {unit}
         </span>
       </div>
@@ -222,7 +222,7 @@ export function WeightGoalsTab({
         ? Math.round(n * 10) / 10
         : null;
     };
-    const entry: Omit<BodyMeasurementEntry, 'id'> = {
+    const entry: Omit<BodyMeasurementEntry,'id'> = {
       date: measDate || getTodayIsoDate(),
       waistCm: toVal(measDraft.waistCm),
       hipCm: toVal(measDraft.hipCm),
@@ -273,7 +273,7 @@ export function WeightGoalsTab({
           )}
         </div>
 
-        <div className="border-l border-[var(--divider-hairline)] pl-4">
+        <div className="pl-4">
           <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--ink-secondary)]">
             <Target className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
             Meta
@@ -296,7 +296,7 @@ export function WeightGoalsTab({
       {/* Log Body Weight — ledger inputs */}
       <form
         onSubmit={handleWeightSubmit}
-        className="space-y-4 border-t border-[var(--divider-hairline)] pt-5"
+        className="space-y-4 pt-5"
       >
         <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">
           Registrar peso corporal
@@ -374,7 +374,7 @@ export function WeightGoalsTab({
       />
 
       {/* Body Measurements */}
-      <div className="space-y-3 border-t border-[var(--divider-hairline)] pt-5">
+      <div className="space-y-3 pt-5">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h3 className="flex items-center gap-1.5 text-[15px] font-semibold text-[var(--ink-primary)]">
@@ -485,7 +485,7 @@ export function WeightGoalsTab({
         )}
 
         {bodyMeasurements.length > 0 && (
-          <ul className="divide-y divide-[var(--divider-hairline)] border-t border-[var(--divider-hairline)]">
+          <ul className="">
             {[...bodyMeasurements]
               .reverse()
               .slice(0, 4)
@@ -496,10 +496,10 @@ export function WeightGoalsTab({
                 >
                   <span className="min-w-0 text-[var(--ink-primary)]">
                     <strong>{formatDisplayDate(entry.date)}</strong>
-                    {' · '}
+                    {'·'}
                     {MEASUREMENT_FIELDS.filter((f) => entry[f.key] != null)
                       .map((f) => `${f.label} ${entry[f.key]}cm`)
-                      .join(' · ')}
+                      .join('·')}
                   </span>
                   <button
                     type="button"
@@ -516,7 +516,7 @@ export function WeightGoalsTab({
       </div>
 
       {/* Goal & Optional BMR Parameters */}
-      <div className="space-y-4 border-t border-[var(--divider-hairline)] pt-5">
+      <div className="space-y-4 pt-5">
         <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">
           Tu meta personal
         </h3>
@@ -531,10 +531,10 @@ export function WeightGoalsTab({
                 aria-pressed={active}
                 onClick={() => onUpdateProfile({ ...profile, goalType: goal })}
                 className={[
-                  'tactile-btn min-h-[44px] rounded-lg border px-3 text-[13px] font-semibold transition-colors',
+                  'tactile-btn min-h-[44px] rounded-lg px-3 text-[13px] font-semibold transition-colors',
                   active
-                    ? 'border-[#111315] bg-[#111315] text-white'
-                    : 'border-[var(--divider-hairline)] text-[var(--ink-secondary)] hover:border-[#111315] hover:text-[var(--ink-primary)]',
+                    ? 'border border-[#111315] bg-[#111315] text-white'
+                    : 'btn-ghost',
                 ].join(' ')}
               >
                 {GOAL_LABELS[goal]}
@@ -566,7 +566,7 @@ export function WeightGoalsTab({
           <button
             type="button"
             onClick={handleSaveTarget}
-            className="tactile-btn inline-flex min-h-[46px] items-center gap-1.5 rounded-lg border border-[var(--line-field)] px-4 text-[13px] font-semibold text-[var(--ink-primary)] hover:border-[#111315]"
+            className="tactile-btn btn-ghost inline-flex min-h-[46px] items-center gap-1.5 px-4 text-[13px] font-semibold text-[var(--ink-primary)]"
           >
             <Check className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
             Fijar meta
@@ -616,7 +616,7 @@ export function WeightGoalsTab({
           </div>
         </div>
 
-        <div className="border-t border-[var(--divider-hairline)] pt-4">
+        <div className="pt-4">
           <p className="text-[13px] font-semibold text-[var(--ink-primary)]">
             Datos físicos para calorías en reposo con Mifflin-St Jeor
           </p>
@@ -693,11 +693,11 @@ export function WeightGoalsTab({
       </div>
 
       {bodyWeightEntries.length > 0 && (
-        <div className="space-y-2 border-t border-[var(--divider-hairline)] pt-5">
+        <div className="space-y-2 pt-5">
           <h3 className="text-[14px] font-semibold text-[var(--ink-primary)]">
             Registros recientes
           </h3>
-          <ul className="divide-y divide-[var(--divider-hairline)]">
+          <ul className="">
             {[...bodyWeightEntries]
               .reverse()
               .slice(0, 10)

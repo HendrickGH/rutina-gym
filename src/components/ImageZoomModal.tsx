@@ -105,7 +105,7 @@ export function ImageZoomModal({ target, onClose }: ImageZoomModalProps) {
         className="flex max-h-[92svh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-[#F8F8F6] shadow-[var(--shadow-floating)] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--divider-hairline)] p-4 sm:px-6">
+        <div className="flex items-start justify-between gap-3 p-4 sm:px-6">
           <div className="min-w-0">
             <h2
               id="zoom-modal-title"
@@ -159,7 +159,7 @@ export function ImageZoomModal({ target, onClose }: ImageZoomModalProps) {
 
         <div className="space-y-3.5 bg-[#F8F8F6] p-4 sm:px-6">
           {target.kind === 'exercise' && (
-            <div className="grid grid-cols-3 gap-2 border-b border-[var(--divider-hairline)]">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 aria-pressed={mode === 'start'}
@@ -202,7 +202,7 @@ export function ImageZoomModal({ target, onClose }: ImageZoomModalProps) {
                 className={[
                   'tactile-btn min-h-[46px] border-b-2 px-2 text-[13px] font-semibold transition-colors sm:text-[14px]',
                   mode === 'gif'
-                    ? 'border-[#C25E00] text-[#C25E00]'
+                    ? 'text-[#C25E00]'
                     : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
                 ].join(' ')}
               >
@@ -211,10 +211,10 @@ export function ImageZoomModal({ target, onClose }: ImageZoomModalProps) {
             </div>
           )}
 
-          <p className="border-l-2 border-[#C25E00] py-0.5 pl-3 text-[13px] leading-relaxed text-[var(--ink-primary)]">
+          <p className="py-0.5 pl-3 text-[13px] leading-relaxed text-[var(--ink-primary)]">
             <strong className="font-semibold text-[#C25E00]">
-              {target.kind === 'exercise' ? 'Clave articular:' : 'Indicaciones:'}
-            </strong>{' '}
+              {target.kind === 'exercise' ? 'Clave articular: ' : 'Indicaciones: '}
+            </strong>{''}
             {cueText}
           </p>
         </div>

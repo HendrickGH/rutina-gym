@@ -98,7 +98,7 @@ export function WorkoutSummaryModal({
     ];
     if (achievedPrs.length > 0) {
       lines.push(
-        `🏆 PRs: ${achievedPrs.map((p) => `${p.name} con ${p.weight} ${unit}`).join(', ')}`
+        `🏆 PRs: ${achievedPrs.map((p) => `${p.name} con ${p.weight} ${unit}`).join(',')}`
       );
     }
     const text = lines.join('\n');
@@ -135,7 +135,7 @@ export function WorkoutSummaryModal({
         className="flex max-h-[90svh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-[#F8F8F6] shadow-[var(--shadow-floating)] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--divider-hairline)] p-4 sm:px-6">
+        <div className="flex items-start justify-between gap-3 p-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="h-5 w-5 shrink-0 text-[#15803D]" aria-hidden="true" />
             <div>
@@ -163,13 +163,13 @@ export function WorkoutSummaryModal({
 
         <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
           {/* Monumental 3-column KPI readout directly on mineral paper */}
-          <div className="grid grid-cols-3 gap-3 border-b border-[var(--divider-hairline)] pb-4">
+          <div className="grid grid-cols-3 gap-3 pb-4">
             <div>
               <span className="block text-[11px] text-[var(--ink-secondary)]">
                 Duración
               </span>
               <span className="font-display mt-0.5 block whitespace-nowrap text-[30px] font-bold leading-none tracking-wide text-[var(--ink-primary)] tabular-nums">
-                {session.durationMinutes ?? 45}{' '}
+                {session.durationMinutes ?? 45}{''}
                 <span className="font-mono text-[11px] font-normal text-[var(--ink-secondary)]">
                   min
                 </span>
@@ -180,12 +180,12 @@ export function WorkoutSummaryModal({
                 </span>
               )}
             </div>
-            <div className="border-l border-[var(--divider-hairline)] pl-3">
+            <div className="pl-3">
               <span className="block text-[11px] text-[var(--ink-secondary)]">
                 Volumen
               </span>
               <span className="font-display mt-0.5 block whitespace-nowrap text-[30px] font-bold leading-none tracking-wide text-[var(--ink-primary)] tabular-nums">
-                {session.totalVolume.toLocaleString('es-ES')}{' '}
+                {session.totalVolume.toLocaleString('es-ES')}{''}
                 <span className="font-mono text-[11px] font-normal text-[var(--ink-secondary)]">
                   {unit}
                 </span>
@@ -204,13 +204,13 @@ export function WorkoutSummaryModal({
                 </span>
               )}
             </div>
-            <div className="border-l border-[var(--divider-hairline)] pl-3">
+            <div className="pl-3">
               <span className="flex items-center gap-1 text-[11px] text-[#C25E00]">
                 <Flame className="h-3 w-3" aria-hidden="true" />
                 Activas
               </span>
               <span className="font-display mt-0.5 block whitespace-nowrap text-[30px] font-bold leading-none tracking-wide text-[#C25E00] tabular-nums">
-                {session.activeCalories ?? 0}{' '}
+                {session.activeCalories ?? 0}{''}
                 <span className="font-mono text-[11px] font-normal text-[#C25E00]">
                   kcal
                 </span>
@@ -219,7 +219,7 @@ export function WorkoutSummaryModal({
           </div>
 
           {achievedPrs.length > 0 && (
-            <div className="border-l-2 border-[#C25E00] pl-3">
+            <div className="pl-3">
               <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[#C25E00]">
                 <Award className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Récords personales superados hoy
@@ -227,13 +227,13 @@ export function WorkoutSummaryModal({
               <p className="mt-1 font-mono text-[12px] text-[var(--ink-primary)] tabular-nums">
                 {achievedPrs
                   .map((pr) => `${pr.name}: ${pr.weight} ${unit}`)
-                  .join(' · ')}
+                  .join('·')}
               </p>
             </div>
           )}
 
           {session.postCardioDone && (
-            <div className="flex items-center gap-2 border-l-2 border-[#0369A1] pl-3 text-[13px] font-medium text-[#0369A1]">
+            <div className="flex items-center gap-2 pl-3 text-[13px] font-medium text-[#0369A1]">
               <Footprints className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Cardio post-pesas opcional completado, 20 a 25 min en Zona 2</span>
             </div>
@@ -256,11 +256,11 @@ export function WorkoutSummaryModal({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2 border-t border-[var(--divider-hairline)] pt-4">
+          <div className="grid grid-cols-2 gap-2 pt-4">
             <button
               type="button"
               onClick={onOpenCalendar}
-              className="tactile-btn inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg border border-[var(--line-field)] px-3 text-[13px] font-semibold text-[var(--ink-primary)] hover:border-[#111315]"
+              className="tactile-btn btn-ghost inline-flex min-h-[46px] items-center justify-center gap-1.5 px-3 text-[13px] font-semibold text-[var(--ink-primary)]"
             >
               <Calendar className="h-4 w-4" aria-hidden="true" />
               Ver calendario
@@ -268,7 +268,7 @@ export function WorkoutSummaryModal({
             <button
               type="button"
               onClick={onOpenBodyMap}
-              className="tactile-btn inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg border border-[var(--line-field)] px-3 text-[13px] font-semibold text-[var(--ink-primary)] hover:border-[#111315]"
+              className="tactile-btn btn-ghost inline-flex min-h-[46px] items-center justify-center gap-1.5 px-3 text-[13px] font-semibold text-[var(--ink-primary)]"
             >
               <Activity className="h-4 w-4" aria-hidden="true" />
               Mapa completo

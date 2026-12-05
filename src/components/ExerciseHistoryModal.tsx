@@ -23,7 +23,7 @@ export function ExerciseHistoryModal({
   unit,
   onClose,
 }: ExerciseHistoryModalProps) {
-  const [chartMetric, setChartMetric] = useState<'e1rm' | 'volume'>('e1rm');
+  const [chartMetric, setChartMetric] = useState<'e1rm'|'volume'>('e1rm');
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useDialogFocus(exercise !== null, onClose, dialogRef);
@@ -77,9 +77,9 @@ export function ExerciseHistoryModal({
       .join(' ');
 
     return (
-      <div className="border-t border-[var(--divider-hairline)] pt-4">
+      <div className="pt-4">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="grid grid-cols-2 gap-2 border-b border-[var(--divider-hairline)] text-[12px] font-semibold">
+          <div className="grid grid-cols-2 gap-2 text-[12px] font-semibold">
             <button
               type="button"
               onClick={() => setChartMetric('e1rm')}
@@ -155,7 +155,7 @@ export function ExerciseHistoryModal({
         className="flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-[#F8F8F6] shadow-[var(--shadow-floating)] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--divider-hairline)] p-4 sm:px-6">
+        <div className="flex items-start justify-between gap-3 p-4 sm:px-6">
           <div className="min-w-0">
             <h2
               id="ex-history-title"
@@ -189,7 +189,7 @@ export function ExerciseHistoryModal({
                 {pr.maxWeight !== null ? `${pr.maxWeight} ${unit}` : '—'}
               </p>
             </div>
-            <div className="border-l border-[var(--divider-hairline)] pl-4">
+            <div className="pl-4">
               <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
                 1RM estimado
               </div>
@@ -202,7 +202,7 @@ export function ExerciseHistoryModal({
           {renderChart()}
 
           {matchingSessions.length === 0 ? (
-            <div className="border-t border-[var(--divider-hairline)] py-8 text-center">
+            <div className="py-8 text-center">
               <History
                 className="mx-auto h-7 w-7 text-[var(--ink-muted)]"
                 aria-hidden="true"
@@ -215,7 +215,7 @@ export function ExerciseHistoryModal({
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-[var(--divider-hairline)] border-t border-[var(--divider-hairline)]">
+            <ul className="">
               {matchingSessions.map((entry) => {
                 let workingNum = 0;
                 let warmupNum = 0;
@@ -245,7 +245,7 @@ export function ExerciseHistoryModal({
                               }
                             >
                               {label}
-                            </span>{' '}
+                            </span>{''}
                             {s.weight ?? 0}×{s.reps ?? 0} {entry.unit}
                           </span>
                         );

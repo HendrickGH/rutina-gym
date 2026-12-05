@@ -17,7 +17,7 @@ export function RestView({
   return (
     <section
       aria-label="Guía de descanso"
-      className="space-y-6 border-t border-[var(--divider-hairline)] pt-6"
+      className="space-y-6 pt-6"
     >
       <div>
         <h2 className="text-[20px] font-semibold text-[var(--ink-primary)]">
@@ -27,7 +27,7 @@ export function RestView({
           {guidance.summary}
         </p>
 
-        <ul className="mt-5 divide-y divide-[var(--divider-hairline)] border-t border-[var(--divider-hairline)]">
+        <ul className="mt-5">
           {guidance.tips.map((tip, index) => {
             const Icon = TIP_ICONS[index % TIP_ICONS.length];
             return (
@@ -56,10 +56,10 @@ export function RestView({
       <button
         type="button"
         onClick={() => onSelectDay(nextTrainingDay.key)}
-        className="tactile-btn flex min-h-[52px] w-full items-center justify-between border-y border-[var(--divider-hairline)] py-3 text-left text-[var(--ink-primary)] hover:border-[#111315]"
+        className="tactile-btn btn-ghost flex min-h-[52px] w-full items-center justify-between px-3 py-3 text-left text-[var(--ink-primary)]"
       >
         <span className="text-[14px] font-medium text-[var(--ink-secondary)]">
-          Consultar siguiente sesión:{' '}
+          Consultar siguiente sesión:{''}
           <strong className="font-semibold text-[var(--ink-primary)]">
             {nextTrainingDay.label}
           </strong>

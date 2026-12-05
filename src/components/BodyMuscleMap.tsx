@@ -30,14 +30,14 @@ interface BodyMuscleMapProps {
   forcedWindow?: MuscleTimeWindow;
 }
 
-const WORKLOAD_COLORS = ['#FDE68A', '#FBBF24', '#F59E0B', '#D97706', '#B45309'];
-const RECOVERY_COLORS = ['#DCFCE7', '#FEF08A', '#FDBA74', '#FB923C', '#EF4444'];
+const WORKLOAD_COLORS = ['#FDE68A','#FBBF24','#F59E0B','#D97706','#B45309'];
+const RECOVERY_COLORS = ['#DCFCE7','#FEF08A','#FDBA74','#FB923C','#EF4444'];
 
 const WINDOW_LABELS: Array<{ id: MuscleTimeWindow; label: string }> = [
-  { id: 'today', label: 'Hoy' },
-  { id: 'week', label: 'Semana' },
-  { id: '30d', label: '30 días' },
-  { id: 'all', label: 'Total' },
+  { id: 'today', label: 'Hoy'},
+  { id: 'week', label: 'Semana'},
+  { id: '30d', label: '30 días'},
+  { id: 'all', label: 'Total'},
 ];
 
 export function BodyMuscleMap({
@@ -52,7 +52,7 @@ export function BodyMuscleMap({
   const [timeWindow, setTimeWindow] = useState<MuscleTimeWindow>(
     forcedWindow ?? 'today'
   );
-  const [mapMode, setMapMode] = useState<'workload' | 'recovery'>('workload');
+  const [mapMode, setMapMode] = useState<'workload'|'recovery'>('workload');
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleSlug | null>(null);
 
   const effectiveWindow = forcedWindow ?? timeWindow;
@@ -144,7 +144,7 @@ export function BodyMuscleMap({
           <div
             role="group"
             aria-label="Modo de mapa corporal"
-            className="grid grid-cols-2 gap-2 border-b border-[var(--divider-hairline)]"
+            className="grid grid-cols-2 gap-2"
           >
             <button
               type="button"
@@ -180,7 +180,7 @@ export function BodyMuscleMap({
             <div
               role="group"
               aria-label="Ventana de tiempo"
-              className="grid grid-cols-4 gap-2 border-b border-[var(--divider-hairline)]"
+              className="grid grid-cols-4 gap-2"
             >
               {WINDOW_LABELS.map((item) => (
                 <button
@@ -191,7 +191,7 @@ export function BodyMuscleMap({
                   className={[
                     'tactile-btn min-h-[44px] border-b-2 px-1 text-[12px] font-semibold transition-colors',
                     effectiveWindow === item.id
-                      ? 'border-[#C25E00] text-[#C25E00]'
+                      ? 'text-[#C25E00]'
                       : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
                   ].join(' ')}
                 >
@@ -218,7 +218,7 @@ export function BodyMuscleMap({
                 mapMode === 'workload' ? WORKLOAD_COLORS : RECOVERY_COLORS
               }
               onClick={handleMuscleClick}
-              style={{ width: compact ? '7.2rem' : '8.75rem', maxWidth: '100%' }}
+              style={{ width: compact ? '7.2rem' : '8.75rem', maxWidth: '100%'}}
             />
           </div>
 
@@ -234,13 +234,13 @@ export function BodyMuscleMap({
                 mapMode === 'workload' ? WORKLOAD_COLORS : RECOVERY_COLORS
               }
               onClick={handleMuscleClick}
-              style={{ width: compact ? '7.2rem' : '8.75rem', maxWidth: '100%' }}
+              style={{ width: compact ? '7.2rem' : '8.75rem', maxWidth: '100%'}}
             />
           </div>
         </div>
 
         {/* Scale Legend */}
-        <div className="mt-3 flex items-center justify-between border-t border-[var(--divider-hairline)] pt-2.5 text-[11px] text-[var(--ink-secondary)]">
+        <div className="mt-3 flex items-center justify-between pt-2.5 text-[11px] text-[var(--ink-secondary)]">
           <span>
             {mapMode === 'workload'
               ? `${totalWorkedMuscles} grupos activos`
@@ -266,7 +266,7 @@ export function BodyMuscleMap({
 
       {/* Selected Muscle Inspector — pure typography, zero pill boxes */}
       {!compact && (
-        <div className="border-t border-[var(--divider-hairline)] pt-4">
+        <div className="pt-4">
           {activeSelection && activeRecovery ? (
             <div>
               <div className="flex items-baseline justify-between gap-2">
@@ -288,7 +288,7 @@ export function BodyMuscleMap({
 
               {activeSelection.exercises.length > 0 ? (
                 <p className="mt-1.5 text-[12px] text-[var(--ink-secondary)]">
-                  Ejercicios: {activeSelection.exercises.join(', ')}
+                  Ejercicios: {activeSelection.exercises.join(',')}
                 </p>
               ) : (
                 <p className="mt-1.5 text-[12px] text-[var(--ink-secondary)]">
@@ -306,7 +306,7 @@ export function BodyMuscleMap({
 
       {/* Weekly Sets per Muscle Group */}
       {!compact && (
-        <div className="border-t border-[var(--divider-hairline)] pt-5">
+        <div className="pt-5">
           <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">
             Series efectivas de esta semana
           </h3>
@@ -330,7 +330,7 @@ export function BodyMuscleMap({
                     <span className="font-mono text-[var(--ink-secondary)] tabular-nums">
                       <strong className="text-[var(--ink-primary)]">
                         {item.effectiveSets}
-                      </strong>{' '}
+                      </strong>{''}
                       / {item.targetMin}–{item.targetMax} s
                     </span>
                   </div>

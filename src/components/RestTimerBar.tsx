@@ -54,7 +54,7 @@ export function RestTimerBar({
                 {formatCountdown(timer.remainingSeconds)}
               </span>
 
-              <div className="min-w-0 border-l border-white/15 pl-3.5">
+              <div className="min-w-0 pl-3.5">
                 <p
                   className={[
                     'text-[11px] font-semibold uppercase tracking-wider',
@@ -85,7 +85,7 @@ export function RestTimerBar({
                 <button
                   type="button"
                   onClick={onRestart}
-                  className="tactile-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/30 px-3 text-[13px] font-semibold text-white hover:bg-white/10"
+                  className="tactile-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-white hover:bg-white/10"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   Repetir

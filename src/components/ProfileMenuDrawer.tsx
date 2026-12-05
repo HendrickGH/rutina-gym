@@ -26,7 +26,7 @@ import { SettingsTab } from './SettingsTab';
 import { WeightGoalsTab } from './WeightGoalsTab';
 import { WorkoutCalendar } from './WorkoutCalendar';
 
-export type ProfileTab = 'weight' | 'calendar' | 'body' | 'compare' | 'settings';
+export type ProfileTab ='weight'|'calendar'|'body'|'compare'|'settings';
 
 interface ProfileMenuDrawerProps {
   isOpen: boolean;
@@ -60,12 +60,13 @@ interface ProfileMenuDrawerProps {
   outgoingCheer: PartnerCheerNote | null;
   isRefreshingPartner: boolean;
   partnerSyncError: string | null;
+  profileLabels?: Record<ProfileId, string>;
   onClose: () => void;
   onChangeUnit: (nextUnit: WeightUnit) => void;
   onUpdateProfile: (next: UserProfileSettings) => void;
-  onAddBodyWeight: (entry: Omit<BodyWeightEntry, 'id'>) => void;
+  onAddBodyWeight: (entry: Omit<BodyWeightEntry,'id'>) => void;
   onDeleteBodyWeight: (id: string) => void;
-  onAddBodyMeasurement: (entry: Omit<BodyMeasurementEntry, 'id'>) => void;
+  onAddBodyMeasurement: (entry: Omit<BodyMeasurementEntry,'id'>) => void;
   onDeleteBodyMeasurement: (id: string) => void;
   onDeleteHistorySession: (id: string) => void;
   onToggleManualRestDay: (dateIso: string) => void;
@@ -85,7 +86,7 @@ interface ProfileMenuDrawerProps {
 
 export function ProfileMenuDrawer({
   isOpen,
-  initialTab = 'weight',
+  initialTab ='weight',
   activeProfileId,
   todayKey,
   weeklyRoutine,
@@ -115,6 +116,7 @@ export function ProfileMenuDrawer({
   outgoingCheer,
   isRefreshingPartner,
   partnerSyncError,
+  profileLabels,
   onClose,
   onChangeUnit,
   onUpdateProfile,
@@ -141,8 +143,12 @@ export function ProfileMenuDrawer({
   const [prevOpenTabKey, setPrevOpenTabKey] = useState<string>('');
   const panelRef = useRef<HTMLDivElement | null>(null);
 
-  const activeProfileMeta =
+  const baseMeta =
     PROFILES_LIST.find((p) => p.id === activeProfileId) ?? PROFILES_LIST[0];
+  const activeProfileMeta = {
+    ...baseMeta,
+    label: profileLabels?.[activeProfileId] ?? baseMeta.label,
+  };
 
   const openTabKey = isOpen ? `open:${initialTab}` : 'closed';
   if (openTabKey !== prevOpenTabKey) {
@@ -173,7 +179,7 @@ export function ProfileMenuDrawer({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--divider-hairline)] px-4 py-3.5 sm:px-6">
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div>
             <h2
               id="profile-menu-title"
@@ -312,6 +318,7 @@ export function ProfileMenuDrawer({
           {activeTab === 'settings' && (
             <SettingsTab
               activeProfileId={activeProfileId}
+              profileLabels={profileLabels}
               profile={profile}
               weekNumber={weekNumber}
               storageBytesUsed={storageBytesUsed}

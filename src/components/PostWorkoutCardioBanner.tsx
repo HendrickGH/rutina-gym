@@ -25,7 +25,7 @@ export function PostWorkoutCardioBanner({
   return (
     <section
       aria-label={item.title}
-      className="border-t border-[var(--divider-hairline)] pt-6"
+      className="pt-6"
     >
       <div className="flex items-start justify-between gap-2">
         <button
@@ -36,10 +36,10 @@ export function PostWorkoutCardioBanner({
         >
           <span
             className={[
-              'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors',
+              'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors',
               isDone
-                ? 'border-[#16A34A] bg-[#16A34A] text-white'
-                : 'border-[#0369A1]/45 text-transparent',
+                ? 'border border-[#16A34A] bg-[#16A34A] text-white'
+                : 'bg-[#EAEAE5] text-transparent',
             ].join(' ')}
             aria-hidden="true"
           >

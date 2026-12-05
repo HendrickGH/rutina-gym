@@ -24,7 +24,7 @@ interface WorkoutCalendarProps {
   onDeleteSession: (sessionId: string) => void;
 }
 
-const WEEKDAY_HEADERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const WEEKDAY_HEADERS = ['L','M','X','J','V','S','D'];
 
 export function WorkoutCalendar({
   history,
@@ -71,7 +71,7 @@ export function WorkoutCalendar({
     calendarCells.push(null);
   }
   for (let d = 1; d <= daysInMonth; d += 1) {
-    const dateIso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dateIso = `${year}-${String(month + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     calendarCells.push({ dayNum: d, dateIso });
   }
 
@@ -101,7 +101,7 @@ export function WorkoutCalendar({
           </span>
         </div>
 
-        <div className="border-l border-[var(--divider-hairline)] pl-3">
+        <div className="pl-3">
           <span className="block text-[11px] font-medium text-[var(--ink-secondary)]">
             Racha
           </span>
@@ -113,7 +113,7 @@ export function WorkoutCalendar({
           </span>
         </div>
 
-        <div className="border-l border-[var(--divider-hairline)] pl-3">
+        <div className="pl-3">
           <span className="flex items-center gap-1 text-[11px] font-medium text-[var(--ink-secondary)]">
             <TrendingUp className="h-3 w-3 text-[#C25E00]" aria-hidden="true" />
             Volumen
@@ -134,7 +134,7 @@ export function WorkoutCalendar({
       </div>
 
       {/* Weekly Calorie Summary directly on paper */}
-      <div className="border-t border-[var(--divider-hairline)] pt-5">
+      <div className="pt-5">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
             <Flame className="h-4 w-4 text-[#C25E00]" aria-hidden="true" />
@@ -150,18 +150,18 @@ export function WorkoutCalendar({
               Activas
             </span>
             <span className="font-display mt-0.5 block text-[30px] font-bold leading-none tracking-wide text-[var(--ink-primary)] tabular-nums">
-              {weeklyCalories.activeCalories.toLocaleString('es-ES')}{' '}
+              {weeklyCalories.activeCalories.toLocaleString('es-ES')}{''}
               <span className="font-mono text-[12px] font-normal text-[var(--ink-secondary)]">
                 kcal
               </span>
             </span>
           </div>
-          <div className="border-l border-[var(--divider-hairline)] pl-4">
+          <div className="pl-4">
             <span className="block text-[12px] text-[var(--ink-secondary)]">
               En reposo en 7 días
             </span>
             <span className="font-display mt-0.5 block text-[30px] font-bold leading-none tracking-wide text-[var(--ink-primary)] tabular-nums">
-              {weeklyCalories.restingCaloriesWeek.toLocaleString('es-ES')}{' '}
+              {weeklyCalories.restingCaloriesWeek.toLocaleString('es-ES')}{''}
               <span className="font-mono text-[12px] font-normal text-[var(--ink-secondary)]">
                 kcal
               </span>
@@ -171,7 +171,7 @@ export function WorkoutCalendar({
       </div>
 
       {/* Monthly Calendar */}
-      <div className="border-t border-[var(--divider-hairline)] pt-5">
+      <div className="pt-5">
         <div className="mb-3 flex items-center justify-between">
           <button
             type="button"
@@ -253,7 +253,7 @@ export function WorkoutCalendar({
         </div>
 
         {/* Dot Legend */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-4 border-t border-[var(--divider-hairline)] pt-3 text-[12px] text-[var(--ink-secondary)]">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-4 pt-3 text-[12px] text-[var(--ink-secondary)]">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[#C25E00]" />
             Fuerza
@@ -270,11 +270,11 @@ export function WorkoutCalendar({
       </div>
 
       {/* Selected Date Detail */}
-      <div className="space-y-3 border-t border-[var(--divider-hairline)] pt-5">
+      <div className="space-y-3 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">
             {formatDisplayDate(selectedDateIso)}
-            {selectedDateIso === todayIso ? ' · Hoy' : ''}
+            {selectedDateIso === todayIso ? '· Hoy' : ''}
           </h3>
 
           {selectedDayInfo.sessions.length === 0 && (
@@ -282,10 +282,10 @@ export function WorkoutCalendar({
               type="button"
               onClick={() => onToggleManualRestDay(selectedDateIso)}
               className={[
-                'tactile-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-[12px] font-semibold',
+                'tactile-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold',
                 selectedDayInfo.isManualRest
-                  ? 'border-[#111315] bg-[#111315] text-white'
-                  : 'border-[var(--line-field)] text-[var(--ink-secondary)] hover:border-[#111315] hover:text-[var(--ink-primary)]',
+                  ? 'border border-[#111315] bg-[#111315] text-white'
+                  : 'btn-ghost',
               ].join(' ')}
             >
               <Coffee className="h-3.5 w-3.5" aria-hidden="true" />
@@ -305,7 +305,7 @@ export function WorkoutCalendar({
               : 'No hay entrenamientos guardados en esta fecha.'}
           </p>
         ) : (
-          <ul className="divide-y divide-[var(--divider-hairline)] border-t border-[var(--divider-hairline)]">
+          <ul className="">
             {selectedDayInfo.sessions.map((session) => (
               <li key={session.id} className="py-3.5 last:pb-0">
                 <div className="flex items-start justify-between gap-2">
@@ -321,7 +321,7 @@ export function WorkoutCalendar({
                       {session.activeCalories !== undefined
                         ? ` · ${session.activeCalories} kcal activas`
                         : ''}
-                      {session.postCardioDone ? ' · +Cardio post-pesas' : ''}
+                      {session.postCardioDone ? '· +Cardio post-pesas' : ''}
                     </p>
                   </div>
                   <button
@@ -335,7 +335,7 @@ export function WorkoutCalendar({
                 </div>
 
                 {session.exercises.length > 0 && (
-                  <div className="mt-2.5 space-y-1 pl-2 border-l border-[var(--divider-hairline)]">
+                  <div className="mt-2.5 space-y-1 pl-2">
                     {session.exercises.map((ex) => (
                       <div
                         key={ex.exerciseId}
@@ -348,7 +348,7 @@ export function WorkoutCalendar({
                           {ex.sets
                             .filter((s) => !s.isWarmup)
                             .map((s) => `${s.weight ?? 0}×${s.reps ?? 0}`)
-                            .join(', ')}{' '}
+                            .join(',')}{''}
                           {session.unit ?? unit}
                         </span>
                       </div>

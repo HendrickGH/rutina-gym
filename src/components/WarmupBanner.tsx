@@ -23,7 +23,7 @@ export function WarmupBanner({
   return (
     <section
       aria-label="Calentamiento recomendado"
-      className="border-t border-[var(--divider-hairline)] pt-5"
+      className="pt-5"
     >
       <div className="flex items-center justify-between gap-2">
         <button
@@ -34,10 +34,10 @@ export function WarmupBanner({
         >
           <span
             className={[
-              'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors',
+              'flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors',
               isDone
-                ? 'border-[#16A34A] bg-[#16A34A] text-white'
-                : 'border-[var(--line-field)] text-transparent',
+                ? 'border border-[#16A34A] bg-[#16A34A] text-white'
+                : 'bg-[#EAEAE5] text-transparent',
             ].join(' ')}
             aria-hidden="true"
           >

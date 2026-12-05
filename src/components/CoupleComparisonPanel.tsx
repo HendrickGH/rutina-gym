@@ -76,14 +76,14 @@ interface CoupleComparisonPanelProps {
 }
 
 const CHEER_PRESETS: Array<{ emoji: string; message: string }> = [
-  { emoji: '🔥', message: '¡Buen entreno!' },
-  { emoji: '💪', message: '¡A darle con todo!' },
-  { emoji: '🏆', message: '¡Brutal récord!' },
-  { emoji: '👏', message: '¡Meta cumplida!' },
+  { emoji: '🔥', message: '¡Buen entreno!'},
+  { emoji: '💪', message: '¡A darle con todo!'},
+  { emoji: '🏆', message: '¡Brutal récord!'},
+  { emoji: '👏', message: '¡Meta cumplida!'},
 ];
 
-const HENDRICK_COLORS = ['#FDE68A', '#FBBF24', '#F59E0B', '#D97706', '#B45309'];
-const ARIANA_COLORS = ['#E0F2FE', '#7DD3FC', '#38BDF8', '#0284C7', '#0369A1'];
+const HENDRICK_COLORS = ['#FDE68A','#FBBF24','#F59E0B','#D97706','#B45309'];
+const ARIANA_COLORS = ['#E0F2FE','#7DD3FC','#38BDF8','#0284C7','#0369A1'];
 
 function WeeklyGoalRing({
   progressPct,
@@ -212,7 +212,7 @@ export function CoupleComparisonPanel({
   onGoToSettings,
 }: CoupleComparisonPanelProps) {
   const [weekOffset, setWeekOffset] = useState(0);
-  const [bodySide, setBodySide] = useState<'anterior' | 'posterior'>('anterior');
+  const [bodySide, setBodySide] = useState<'anterior'|'posterior'>('anterior');
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleSlug | null>(null);
   const [customCheer, setCustomCheer] = useState('');
 
@@ -379,7 +379,7 @@ export function CoupleComparisonPanel({
     }
   };
 
-  const partnerName = activeProfileId === 'perfil-1' ? 'Ariana' : 'Hendrick';
+  const partnerName = activeProfileId === 'perfil-1' ? ariana.label : hendrick.label;
   const partnerDataset = activeProfileId === 'perfil-1' ? ariana : hendrick;
 
   const hWeightKg = getLatestWeightKg(hendrick) ?? DEFAULT_WEIGHT_KG;
@@ -455,7 +455,7 @@ export function CoupleComparisonPanel({
       </div>
 
       {!gistIdConfigured && !partnerDataset.hasAnySyncedData && (
-        <div className="flex flex-col gap-3 border-l-2 border-[#0369A1] pl-3.5 py-0.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 pl-3.5 py-0.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2">
             <Users className="mt-0.5 h-4 w-4 shrink-0 text-[#0369A1]" aria-hidden="true" />
             <p className="text-[12px] leading-relaxed text-[var(--ink-secondary)]">
@@ -474,14 +474,14 @@ export function CoupleComparisonPanel({
       )}
 
       {partnerSyncError && (
-        <p className="border-l-2 border-[#B91C1C] pl-3 text-[12px] font-medium text-[#B91C1C]">
+        <p className="pl-3 text-[12px] font-medium text-[#B91C1C]">
           {partnerSyncError}
         </p>
       )}
 
       {/* Incoming Partner Cheer Banner */}
       {incomingCheer && (
-        <div className="flex items-start justify-between gap-2.5 border-l-2 border-[#C25E00] pl-3.5 py-0.5">
+        <div className="flex items-start justify-between gap-2.5 pl-3.5 py-0.5">
           <div className="flex min-w-0 items-start gap-2.5">
             <span className="text-[20px] leading-none" aria-hidden="true">
               {incomingCheer.emoji}
@@ -509,7 +509,7 @@ export function CoupleComparisonPanel({
       {/* Duo Streak & Today's Shared Plan */}
       <section
         aria-label="Estado diario en pareja"
-        className="space-y-3.5 border-t border-[var(--divider-hairline)] pt-5"
+        className="space-y-3.5 pt-5"
       >
         <div className="flex items-center justify-between gap-2">
           <h3 className="flex items-center gap-1.5 text-[15px] font-semibold text-[var(--ink-primary)]">
@@ -523,10 +523,10 @@ export function CoupleComparisonPanel({
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="border-l-2 border-[#C25E00] pl-3">
+          <div className="pl-3">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[12px] font-semibold uppercase tracking-wider text-[#C25E00]">
-                Hendrick
+                {hendrick.label}
               </span>
               <span
                 className={[
@@ -542,10 +542,10 @@ export function CoupleComparisonPanel({
             </p>
           </div>
 
-          <div className="border-l-2 border-[#0369A1] pl-3">
+          <div className="pl-3">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[12px] font-semibold uppercase tracking-wider text-[#0369A1]">
-                Ariana
+                {ariana.label}
               </span>
               <span
                 className={[
@@ -563,7 +563,7 @@ export function CoupleComparisonPanel({
         </div>
 
         {/* One-tap cheer */}
-        <div className="border-t border-[var(--divider-hairline)] pt-3.5">
+        <div className="pt-3.5">
           <p className="mb-2 text-[12px] font-medium text-[var(--ink-secondary)]">
             Enviar ánimo a {partnerName}
           </p>
@@ -573,7 +573,7 @@ export function CoupleComparisonPanel({
                 key={preset.message}
                 type="button"
                 onClick={() => onSendCheer(preset.emoji, preset.message)}
-                className="tactile-btn flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--divider-hairline)] px-2.5 text-left text-[12px] font-medium text-[var(--ink-primary)] hover:border-[#111315]"
+                className="tactile-btn btn-ghost flex min-h-[44px] w-full items-center justify-start gap-1.5 px-2.5 text-left text-[12px] font-medium text-[var(--ink-primary)]"
               >
                 <span aria-hidden="true">{preset.emoji}</span>
                 <span className="truncate">{preset.message}</span>
@@ -619,7 +619,7 @@ export function CoupleComparisonPanel({
       {/* Section 1: Dual Rings + Head-to-Head Weekly Stats */}
       <section
         aria-label="Comparativa semanal"
-        className="space-y-4 border-t border-[var(--divider-hairline)] pt-5"
+        className="space-y-4 pt-5"
       >
         <div className="flex items-center justify-between gap-2">
           <h3 className="flex items-center gap-1.5 text-[15px] font-semibold text-[var(--ink-primary)]">
@@ -629,11 +629,11 @@ export function CoupleComparisonPanel({
           <div className="flex items-center gap-3 text-[11px] font-semibold">
             <span className="inline-flex items-center gap-1 text-[#C25E00]">
               <span className="h-2 w-2 rounded-full bg-[#C25E00]" />
-              Hendrick
+              {hendrick.label}
             </span>
             <span className="inline-flex items-center gap-1 text-[#0369A1]">
               <span className="h-2 w-2 rounded-full bg-[#0369A1]" />
-              Ariana
+              {ariana.label}
             </span>
           </div>
         </div>
@@ -649,14 +649,14 @@ export function CoupleComparisonPanel({
               subText="sesiones"
             />
             <p className="mt-2 text-[13px] font-semibold text-[var(--ink-primary)]">
-              Hendrick
+              {hendrick.label}
             </p>
             <p className="font-mono text-[11px] text-[var(--ink-secondary)] tabular-nums">
               Racha {hendrickMetrics.currentStreakDays}d · {hendrickMetrics.strengthDays}F / {hendrickMetrics.cardioDays}C
             </p>
           </div>
 
-          <div className="flex flex-col items-center border-l border-[var(--divider-hairline)] pl-4 text-center">
+          <div className="flex flex-col items-center pl-4 text-center">
             <WeeklyGoalRing
               progressPct={arianaMetrics.targetProgressPct}
               color="#0369A1"
@@ -665,7 +665,7 @@ export function CoupleComparisonPanel({
               subText="sesiones"
             />
             <p className="mt-2 text-[13px] font-semibold text-[var(--ink-primary)]">
-              Ariana
+              {ariana.label}
             </p>
             <p className="font-mono text-[11px] text-[var(--ink-secondary)] tabular-nums">
               Racha {arianaMetrics.currentStreakDays}d · {arianaMetrics.strengthDays}F / {arianaMetrics.cardioDays}C
@@ -674,7 +674,7 @@ export function CoupleComparisonPanel({
         </div>
 
         {/* Head-to-Head Proportional Bars */}
-        <div className="space-y-3 border-t border-[var(--divider-hairline)] pt-4">
+        <div className="space-y-3 pt-4">
           <HeadToHeadMetricBar
             label="% de meta semanal"
             leftValue={hendrickMetrics.targetProgressPct}
@@ -704,7 +704,7 @@ export function CoupleComparisonPanel({
             rightDisplay={`${arianaMetrics.totalVolume.toLocaleString('es-ES')} ${ariana.profile.unit}`}
           />
 
-          <div className="grid grid-cols-2 gap-3 border-t border-[var(--divider-hairline)] pt-3 text-[12px]">
+          <div className="grid grid-cols-2 gap-3 pt-3 text-[12px]">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1 text-[var(--ink-secondary)]">
                 <Award className="h-3.5 w-3.5 text-[#C25E00]" aria-hidden="true" />
@@ -716,7 +716,7 @@ export function CoupleComparisonPanel({
                 <span className="text-[#0369A1]">{arianaMetrics.prCount}</span>
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 border-l border-[var(--divider-hairline)] pl-3">
+            <div className="flex items-center justify-between gap-2 pl-3">
               <span className="text-[var(--ink-secondary)]">Sesiones</span>
               <span className="font-mono font-semibold tabular-nums">
                 <span className="text-[#C25E00]">{hendrickMetrics.sessionsCount}</span>
@@ -731,7 +731,7 @@ export function CoupleComparisonPanel({
       {/* Section 2: Active vs. Resting Calories Comparison directly on paper */}
       <section
         aria-label="Calorías quemadas semanales"
-        className="space-y-3 border-t border-[var(--divider-hairline)] pt-5"
+        className="space-y-3 pt-5"
       >
         <h3 className="flex items-center gap-1.5 text-[15px] font-semibold text-[var(--ink-primary)]">
           <Flame className="h-4 w-4 text-[#C25E00]" aria-hidden="true" />
@@ -741,20 +741,20 @@ export function CoupleComparisonPanel({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {[
             {
-              name: 'Hendrick',
+              name: hendrick.label,
               summary: hendrickCalories,
               activeColor: 'bg-[#C25E00]',
               restColor: 'bg-[#F3D1B0]',
               badgeClass: 'text-[#C25E00]',
-              borderClass: 'border-l-2 border-[#C25E00] pl-3',
+              borderClass: 'pl-3',
             },
             {
-              name: 'Ariana',
+              name: ariana.label,
               summary: arianaCalories,
               activeColor: 'bg-[#0369A1]',
               restColor: 'bg-[#BAE6FD]',
               badgeClass: 'text-[#0369A1]',
-              borderClass: 'border-l-2 border-[#0369A1] pl-3',
+              borderClass: 'pl-3',
             },
           ].map((item) => {
             const total = Math.max(1, item.summary.totalEstimatedBurn);
@@ -770,7 +770,7 @@ export function CoupleComparisonPanel({
                     {item.name}
                   </span>
                   <span className="font-display text-[26px] font-bold leading-none text-[var(--ink-primary)] tabular-nums">
-                    {item.summary.totalEstimatedBurn.toLocaleString('es-ES')}{' '}
+                    {item.summary.totalEstimatedBurn.toLocaleString('es-ES')}{''}
                     <span className="font-mono text-[11px] font-normal text-[var(--ink-secondary)]">
                       kcal
                     </span>
@@ -790,11 +790,11 @@ export function CoupleComparisonPanel({
                 </div>
 
                 <p className="mt-2 font-mono text-[11px] text-[var(--ink-secondary)] tabular-nums">
-                  Activas:{' '}
+                  Activas:{''}
                   <strong className="text-[var(--ink-primary)]">
                     {item.summary.activeCalories.toLocaleString('es-ES')}
                   </strong>
-                  {' · '}Reposo:{' '}
+                  {'·'}Reposo:{''}
                   <strong className="text-[var(--ink-primary)]">
                     {item.summary.restingCaloriesWeek.toLocaleString('es-ES')}
                   </strong>
@@ -808,7 +808,7 @@ export function CoupleComparisonPanel({
       {/* Section 3: Dual Trained Body Panel */}
       <section
         aria-label="Cuerpo entrenado comparado"
-        className="space-y-4 border-t border-[var(--divider-hairline)] pt-5"
+        className="space-y-4 pt-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -823,12 +823,12 @@ export function CoupleComparisonPanel({
           <div
             role="group"
             aria-label="Vista anatómica"
-            className="grid grid-cols-2 gap-2 border-b border-[var(--divider-hairline)]"
+            className="grid grid-cols-2 gap-2"
           >
             {(
               [
-                { id: 'anterior', label: 'Frontal' },
-                { id: 'posterior', label: 'Posterior' },
+                { id: 'anterior', label: 'Frontal'},
+                { id: 'posterior', label: 'Posterior'},
               ] as const
             ).map((opt) => (
               <button
@@ -854,7 +854,7 @@ export function CoupleComparisonPanel({
           <div className="flex flex-col items-center">
             <span className="mb-1 inline-flex items-center gap-1 text-[12px] font-semibold text-[#C25E00]">
               <span className="h-2 w-2 rounded-full bg-[#C25E00]" />
-              Hendrick
+              {hendrick.label}
             </span>
             <Model
               type={bodySide}
@@ -862,14 +862,14 @@ export function CoupleComparisonPanel({
               bodyColor="#DAD9D3"
               highlightedColors={HENDRICK_COLORS}
               onClick={handleMuscleClick}
-              style={{ width: '7.5rem', maxWidth: '100%' }}
+              style={{ width: '7.5rem', maxWidth: '100%'}}
             />
           </div>
 
           <div className="flex flex-col items-center">
             <span className="mb-1 inline-flex items-center gap-1 text-[12px] font-semibold text-[#0369A1]">
               <span className="h-2 w-2 rounded-full bg-[#0369A1]" />
-              Ariana
+              {ariana.label}
             </span>
             <Model
               type={bodySide}
@@ -877,31 +877,31 @@ export function CoupleComparisonPanel({
               bodyColor="#DAD9D3"
               highlightedColors={ARIANA_COLORS}
               onClick={handleMuscleClick}
-              style={{ width: '7.5rem', maxWidth: '100%' }}
+              style={{ width: '7.5rem', maxWidth: '100%'}}
             />
           </div>
         </div>
 
         {/* Interactive Muscle Inspector */}
         {selectedMuscle && (
-          <div className="border-t border-[var(--divider-hairline)] pt-3">
+          <div className="pt-3">
             <p className="text-[13px] font-semibold text-[var(--ink-primary)]">
               {MUSCLE_META[selectedMuscle].label}
             </p>
             <p className="mt-1 font-mono text-[12px] tabular-nums">
               <span className="font-semibold text-[#C25E00]">
-                Hendrick: {hendrickMuscles[selectedMuscle]?.effectiveSets ?? 0}s
+                {hendrick.label}: {hendrickMuscles[selectedMuscle]?.effectiveSets ?? 0}s
               </span>
               <span className="mx-2 text-[#9498A0]">·</span>
               <span className="font-semibold text-[#0369A1]">
-                Ariana: {arianaMuscles[selectedMuscle]?.effectiveSets ?? 0}s
+                {ariana.label}: {arianaMuscles[selectedMuscle]?.effectiveSets ?? 0}s
               </span>
             </p>
           </div>
         )}
 
         {/* Paired Muscle Group Set Bars */}
-        <div className="space-y-2.5 border-t border-[var(--divider-hairline)] pt-4">
+        <div className="space-y-2.5 pt-4">
           {hendrickTargets.map((hItem, idx) => {
             const aItem = arianaTargets[idx];
             const hSets = hItem.effectiveSets;

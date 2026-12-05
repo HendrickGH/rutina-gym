@@ -42,14 +42,14 @@ export function buildGistWebUrl(gistId: string): string {
 export function loadPendingGistSync(): PendingGistSyncMap {
   try {
     const raw = window.localStorage.getItem(GIST_PENDING_STORAGE_KEY);
-    if (!raw) return { 'perfil-1': false, 'perfil-2': false };
+    if (!raw) return { 'perfil-1' : false, 'perfil-2' : false };
     const parsed = JSON.parse(raw) as Partial<Record<ProfileId, unknown>>;
     return {
-      'perfil-1': Boolean(parsed?.['perfil-1']),
-      'perfil-2': Boolean(parsed?.['perfil-2']),
+      'perfil-1' : Boolean(parsed?.['perfil-1']),
+      'perfil-2' : Boolean(parsed?.['perfil-2']),
     };
   } catch {
-    return { 'perfil-1': false, 'perfil-2': false };
+    return { 'perfil-1' : false, 'perfil-2' : false };
   }
 }
 
@@ -129,7 +129,7 @@ export function getProfileGistFilename(profileId: ProfileId): string {
 function buildGithubHeaders(token?: string): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
-    'Content-Type': 'application/json',
+    'Content-Type' : 'application/json',
   };
   const cleanToken = token?.trim();
   if (cleanToken) {

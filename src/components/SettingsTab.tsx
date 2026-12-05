@@ -36,6 +36,7 @@ import { PwaInstallButton } from './PwaInstallButton';
 
 interface SettingsTabProps {
   activeProfileId: ProfileId;
+  profileLabels?: Record<ProfileId, string>;
   profile: UserProfileSettings;
   weekNumber: number;
   storageBytesUsed: number;
@@ -62,6 +63,7 @@ interface SettingsTabProps {
 
 export function SettingsTab({
   activeProfileId,
+  profileLabels,
   profile,
   weekNumber,
   storageBytesUsed,
@@ -94,10 +96,18 @@ export function SettingsTab({
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const activeProfileMeta =
+  const baseActiveMeta =
     PROFILES_LIST.find((p) => p.id === activeProfileId) ?? PROFILES_LIST[0];
-  const otherProfileMeta =
+  const baseOtherMeta =
     PROFILES_LIST.find((p) => p.id !== activeProfileId) ?? PROFILES_LIST[1];
+  const activeProfileMeta = {
+    ...baseActiveMeta,
+    label: profileLabels?.[baseActiveMeta.id] ?? baseActiveMeta.label,
+  };
+  const otherProfileMeta = {
+    ...baseOtherMeta,
+    label: profileLabels?.[baseOtherMeta.id] ?? baseOtherMeta.label,
+  };
 
   const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -105,7 +115,7 @@ export function SettingsTab({
     const text = await file.text();
     const result = onImportBackup(text);
     setImportFeedback(result);
-    e.target.value = '';
+    e.target.value ='';
   };
 
   const storageKb = (storageBytesUsed / 1024).toFixed(1);
@@ -115,7 +125,7 @@ export function SettingsTab({
   ).toFixed(1);
 
   return (
-    <div className="divide-y divide-[var(--divider-hairline)]">
+    <div className="">
       {/* Unit Preference */}
       <section className="pb-5">
         <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">
@@ -124,8 +134,8 @@ export function SettingsTab({
         <p className="mt-0.5 text-[12px] text-[var(--ink-secondary)]">
           Convierte automáticamente tu peso corporal y meta al cambiar entre kg y lb.
         </p>
-        <div className="mt-3 grid grid-cols-2 gap-2 border-b border-[var(--divider-hairline)]">
-          {(['kg', 'lb'] as const).map((unitOpt) => (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {(['kg','lb'] as const).map((unitOpt) => (
             <button
               key={unitOpt}
               type="button"
@@ -151,7 +161,7 @@ export function SettingsTab({
           Automatización en el gimnasio
         </h3>
 
-        <div className="mt-2 divide-y divide-[var(--divider-hairline)]">
+        <div className="mt-2">
           {[
             {
               key: 'autoStartRestTimer' as const,
@@ -193,10 +203,10 @@ export function SettingsTab({
                   })
                 }
                 className={[
-                  'tactile-btn min-h-[44px] min-w-[68px] shrink-0 rounded-lg border px-3 text-[12px] font-semibold',
+                  'tactile-btn min-h-[44px] min-w-[68px] shrink-0 rounded-lg px-3 text-[12px] font-semibold',
                   item.value
-                    ? 'border-[#16A34A] bg-[#16A34A] text-white'
-                    : 'border-[var(--line-field)] text-[var(--ink-secondary)] hover:border-[#111315] hover:text-[var(--ink-primary)]',
+                    ? 'border border-[#16A34A] bg-[#16A34A] text-white'
+                    : 'btn-ghost',
                 ].join(' ')}
               >
                 {item.value ? 'Activo' : 'Off'}
@@ -234,10 +244,10 @@ export function SettingsTab({
               })
             }
             className={[
-              'tactile-btn min-h-[44px] min-w-[72px] shrink-0 rounded-lg border px-3 text-[13px] font-semibold',
+              'tactile-btn min-h-[44px] min-w-[72px] shrink-0 rounded-lg px-3 text-[13px] font-semibold',
               profile.keepScreenAwake
-                ? 'border-[#16A34A] bg-[#16A34A] text-white'
-                : 'border-[var(--line-field)] text-[var(--ink-secondary)] hover:border-[#111315] hover:text-[var(--ink-primary)]',
+                ? 'border border-[#16A34A] bg-[#16A34A] text-white'
+                : 'btn-ghost',
             ].join(' ')}
           >
             {profile.keepScreenAwake ? 'Activo' : 'Off'}
@@ -300,15 +310,15 @@ export function SettingsTab({
           </span>
         </div>
         <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-          Conecta tu Gist compartido con{' '}
-          <code className="font-mono text-[var(--ink-primary)]">hendrick.json</code> y{' '}
-          <code className="font-mono text-[var(--ink-primary)]">ariana.json</code>. Tu archivo activo:{' '}
+          Conecta tu Gist compartido con{''}
+          <code className="font-mono text-[var(--ink-primary)]">hendrick.json</code> y{''}
+          <code className="font-mono text-[var(--ink-primary)]">ariana.json</code>. Tu archivo activo:{''}
           <strong className="font-mono text-[var(--ink-primary)]">
             {getProfileGistFilename(activeProfileId)}
           </strong>
           {gistConfig.lastSyncedAt && (
             <>
-              {' · '}Sync:{' '}
+              {'·'}Sync:{''}
               <span className="font-mono tabular-nums">
                 {new Date(gistConfig.lastSyncedAt).toLocaleTimeString('es-ES', {
                   hour: '2-digit',
@@ -386,7 +396,7 @@ export function SettingsTab({
             htmlFor="gist-token-input"
             className="mb-1 block text-[12px] font-medium text-[var(--ink-secondary)]"
           >
-            Token de GitHub necesario solo para subir cambios con alcance{' '}
+            Token de GitHub necesario solo para subir cambios con alcance{''}
             <code className="font-mono">gist</code>
           </label>
           <div className="flex gap-2">
@@ -423,7 +433,7 @@ export function SettingsTab({
             </button>
           </div>
           <p className="mt-1.5 text-[11px] text-[var(--ink-secondary)]">
-            ¿No tienes token?{' '}
+            ¿No tienes token?{''}
             <a
               href="https://github.com/settings/tokens/new?scopes=gist&description=Rutina+Gym"
               target="_blank"
@@ -436,8 +446,8 @@ export function SettingsTab({
         </div>
 
         {!isOnline && (
-          <p className="border-l-2 border-[#C25E00] pl-3 text-[12px] font-medium text-[#C25E00]">
-            Sin conexión a internet.{' '}
+          <p className="pl-3 text-[12px] font-medium text-[#C25E00]">
+            Sin conexión a internet.{''}
             {hasPendingGistSync
               ? 'Hay cambios pendientes que se subirán automáticamente al volver la red.'
               : 'La sincronización automática se reanudará al reconectar.'}
@@ -445,7 +455,7 @@ export function SettingsTab({
         )}
 
         {isOnline && hasPendingGistSync && !isGistSyncing && (
-          <p className="border-l-2 border-[#C25E00] pl-3 text-[12px] font-medium text-[#C25E00]">
+          <p className="pl-3 text-[12px] font-medium text-[#C25E00]">
             {gistConfig.token.trim()
               ? 'Sincronización pendiente con el Gist…'
               : 'Hay cambios locales pendientes. Pega tu token para subirlos al Gist.'}
@@ -458,10 +468,10 @@ export function SettingsTab({
               Auto-subir cambios de {activeProfileMeta.label}
             </p>
             <p className="text-[12px] text-[var(--ink-secondary)]">
-              Guarda automáticamente{' '}
+              Guarda automáticamente{''}
               <code className="font-mono">
                 {getProfileGistFilename(activeProfileId)}
-              </code>{' '}
+              </code>{''}
               cuando hay red y token.
             </p>
           </div>
@@ -476,10 +486,10 @@ export function SettingsTab({
               })
             }
             className={[
-              'tactile-btn min-h-[44px] min-w-[68px] shrink-0 rounded-lg border px-3 text-[12px] font-semibold',
+              'tactile-btn min-h-[44px] min-w-[68px] shrink-0 rounded-lg px-3 text-[12px] font-semibold',
               gistConfig.autoSync
-                ? 'border-[#16A34A] bg-[#16A34A] text-white'
-                : 'border-[var(--line-field)] text-[var(--ink-secondary)] hover:border-[#111315] hover:text-[var(--ink-primary)]',
+                ? 'border border-[#16A34A] bg-[#16A34A] text-white'
+                : 'btn-ghost',
             ].join(' ')}
           >
             {gistConfig.autoSync ? 'Activo' : 'Off'}
@@ -521,7 +531,7 @@ export function SettingsTab({
                 type="button"
                 disabled={isGistSyncing}
                 onClick={() => void onPullGist()}
-                className="tactile-btn inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg border border-[var(--line-field)] px-3 text-[13px] font-semibold text-[var(--ink-primary)] hover:border-[#111315] disabled:opacity-50"
+                className="tactile-btn btn-ghost inline-flex min-h-[46px] items-center justify-center gap-1.5 px-3 text-[13px] font-semibold text-[var(--ink-primary)] disabled:opacity-50"
               >
                 {isGistSyncing ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -538,10 +548,10 @@ export function SettingsTab({
           <p
             role="status"
             className={[
-              'border-l-2 pl-3 text-[13px] font-medium',
+              'pl-3 text-[13px] font-medium',
               gistFeedback.ok
-                ? 'border-[#15803D] text-[#15803D]'
-                : 'border-[#B91C1C] text-[#B91C1C]',
+                ? 'text-[#15803D]'
+                : 'text-[#B91C1C]',
             ].join(' ')}
           >
             {gistFeedback.message}
@@ -605,7 +615,7 @@ export function SettingsTab({
           <button
             type="button"
             onClick={onExportBackup}
-            className="tactile-btn inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg border border-[var(--line-field)] px-3 text-[13px] font-semibold text-[var(--ink-primary)] hover:border-[#111315]"
+            className="tactile-btn btn-ghost inline-flex min-h-[46px] items-center justify-center gap-1.5 px-3 text-[13px] font-semibold text-[var(--ink-primary)]"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Exportar
@@ -632,10 +642,10 @@ export function SettingsTab({
           <p
             role="status"
             className={[
-              'border-l-2 pl-3 text-[13px] font-medium',
+              'pl-3 text-[13px] font-medium',
               importFeedback.ok
-                ? 'border-[#15803D] text-[#15803D]'
-                : 'border-[#B91C1C] text-[#B91C1C]',
+                ? 'text-[#15803D]'
+                : 'text-[#B91C1C]',
             ].join(' ')}
           >
             {importFeedback.message}
@@ -659,15 +669,15 @@ export function SettingsTab({
           <button
             type="button"
             onClick={() => setConfirmSwitchProfile(true)}
-            className="tactile-btn mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[var(--line-field)] px-3 text-[13px] font-semibold text-[var(--ink-primary)] hover:border-[#111315]"
+            className="tactile-btn btn-ghost mt-3 inline-flex min-h-[44px] w-full items-center justify-center px-3 text-[13px] font-semibold text-[var(--ink-primary)]"
           >
             Cambiar dispositivo a {otherProfileMeta.label}
           </button>
         ) : (
-          <div className="mt-3 space-y-2.5 border-l-2 border-[#B91C1C] pl-3.5 py-0.5">
+          <div className="mt-3 space-y-2.5 pl-3.5 py-0.5">
             <p className="text-[12px] font-medium text-[#B91C1C]">
-              Este dispositivo pasará a mostrar la rutina y progreso de{' '}
-              <strong>{otherProfileMeta.label}</strong>. Los datos de{' '}
+              Este dispositivo pasará a mostrar la rutina y progreso de{''}
+              <strong>{otherProfileMeta.label}</strong>. Los datos de{''}
               {activeProfileMeta.label} se conservan guardados.
             </p>
             <div className="flex gap-2">
