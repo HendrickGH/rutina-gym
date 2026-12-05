@@ -1,13 +1,8 @@
 import { CheckCircle2, Pause, Play, RotateCcw, X } from 'lucide-react';
+import type { ActiveRestTimerState } from '../hooks/useWorkoutTimers';
 import { formatCountdown } from '../utils/time';
 
-export interface ActiveRestTimerState {
-  exerciseId: string;
-  exerciseName: string;
-  totalSeconds: number;
-  remainingSeconds: number;
-  status: 'running' | 'paused' | 'done';
-}
+export type { ActiveRestTimerState };
 
 interface RestTimerBarProps {
   timer: ActiveRestTimerState;
@@ -38,46 +33,37 @@ export function RestTimerBar({
     >
       <div
         className={[
-          'mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border shadow-xl',
-          isDone
-            ? 'border-[#16A34A] bg-[#F0FDF4]'
-            : 'border-[#CBD2DC] bg-white',
+          'mx-auto w-full max-w-2xl overflow-hidden rounded-xl shadow-[var(--shadow-floating)]',
+          isDone ? 'bg-[#15803D] text-white' : 'bg-[#111315] text-white',
         ].join(' ')}
       >
-        <div className="h-1 w-full bg-[#ECEFF3]">
+        <div className="h-[3px] w-full bg-white/15">
           <div
             className={[
               'h-full transition-[width] duration-300 ease-linear',
-              isDone ? 'bg-[#16A34A]' : 'bg-[#D97706]',
+              isDone ? 'bg-white' : 'bg-[#F59E0B]',
             ].join(' ')}
             style={{ width: isDone ? '100%' : `${progressRatio}%` }}
           />
         </div>
 
-        <div className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div
-                className={[
-                  'flex h-12 min-w-[78px] shrink-0 items-center justify-center rounded-xl border px-2.5 font-mono text-[22px] font-semibold tabular-nums',
-                  isDone
-                    ? 'border-[#16A34A]/35 bg-[#DCFCE7] text-[#15803D]'
-                    : 'border-[#E2E6EC] bg-[#F6F7F9] text-[#111418]',
-                ].join(' ')}
-              >
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span className="font-display min-w-[64px] shrink-0 text-[36px] font-bold leading-none tracking-wide text-white tabular-nums">
                 {formatCountdown(timer.remainingSeconds)}
-              </div>
+              </span>
 
-              <div className="min-w-0">
+              <div className="min-w-0 border-l border-white/15 pl-3.5">
                 <p
                   className={[
-                    'text-[12px] font-semibold',
-                    isDone ? 'text-[#15803D]' : 'text-[#B45309]',
+                    'text-[11px] font-semibold uppercase tracking-wider',
+                    isDone ? 'text-white/90' : 'text-[#FBBF24]',
                   ].join(' ')}
                 >
                   {isDone ? 'Descanso terminado' : 'Descansando'}
                 </p>
-                <p className="truncate text-[14px] font-medium text-[#111418]">
+                <p className="truncate text-[14px] font-medium text-white">
                   {timer.exerciseName}
                 </p>
               </div>
@@ -87,7 +73,7 @@ export function RestTimerBar({
               type="button"
               onClick={onDismiss}
               aria-label="Cerrar temporizador"
-              className="tactile-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] text-[#525B68] hover:text-[#111418] sm:hidden"
+              className="tactile-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white/75 hover:bg-white/10 hover:text-white sm:hidden"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -99,7 +85,7 @@ export function RestTimerBar({
                 <button
                   type="button"
                   onClick={onRestart}
-                  className="tactile-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E2E6EC] bg-white px-3 text-[13px] font-semibold text-[#111418]"
+                  className="tactile-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/30 px-3 text-[13px] font-semibold text-white hover:bg-white/10"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   Repetir
@@ -107,7 +93,7 @@ export function RestTimerBar({
                 <button
                   type="button"
                   onClick={onDismiss}
-                  className="tactile-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-4 text-[13px] font-semibold text-white"
+                  className="tactile-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-white px-4 text-[13px] font-semibold text-[#15803D] hover:bg-white/90"
                 >
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   Siguiente serie
@@ -118,14 +104,14 @@ export function RestTimerBar({
                 <button
                   type="button"
                   onClick={() => onAdjustSeconds(-15)}
-                  className="tactile-btn min-h-[44px] min-w-[52px] rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] px-2.5 font-mono text-[13px] font-semibold text-[#111418]"
+                  className="tactile-btn min-h-[44px] min-w-[52px] rounded-lg px-2.5 font-mono text-[13px] font-semibold text-white/85 hover:bg-white/10 hover:text-white"
                 >
                   -15s
                 </button>
                 <button
                   type="button"
                   onClick={() => onAdjustSeconds(30)}
-                  className="tactile-btn min-h-[44px] min-w-[52px] rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] px-2.5 font-mono text-[13px] font-semibold text-[#111418]"
+                  className="tactile-btn min-h-[44px] min-w-[52px] rounded-lg px-2.5 font-mono text-[13px] font-semibold text-white/85 hover:bg-white/10 hover:text-white"
                 >
                   +30s
                 </button>
@@ -137,7 +123,7 @@ export function RestTimerBar({
                       ? 'Pausar temporizador'
                       : 'Reanudar temporizador'
                   }
-                  className="tactile-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#111418] px-3.5 text-[13px] font-semibold text-white sm:flex-initial"
+                  className="tactile-btn inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-white px-4 text-[13px] font-semibold text-[#111315] hover:bg-white/90 sm:flex-initial"
                 >
                   {timer.status === 'running' ? (
                     <>
@@ -158,7 +144,7 @@ export function RestTimerBar({
               type="button"
               onClick={onDismiss}
               aria-label="Cerrar temporizador"
-              className="tactile-btn hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] text-[#525B68] hover:text-[#111418] sm:flex"
+              className="tactile-btn hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white/75 hover:bg-white/10 hover:text-white sm:flex"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>

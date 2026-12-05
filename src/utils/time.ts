@@ -5,8 +5,35 @@ export function formatCountdown(totalSeconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-export function formatRestBadge(seconds: 90 | 150): string {
-  return seconds === 150 ? '2:30 min' : '90s';
+export function formatRestBadge(seconds: number): string {
+  if (seconds >= 120 && seconds % 60 === 0) {
+    return `${seconds / 60}:00 min`;
+  }
+  if (seconds === 150) return '2:30 min';
+  if (seconds > 120) {
+    return formatCountdown(seconds);
+  }
+  return `${seconds}s`;
+}
+
+export function getLocalIsoFromTimestamp(
+  timestamp: string | null | undefined
+): string | null {
+  if (!timestamp) return null;
+  const parsed = new Date(timestamp);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return getTodayIsoDate(parsed);
+}
+
+export function addDaysToIso(isoDate: string, deltaDays: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return isoDate;
+  const d = new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]) + deltaDays
+  );
+  return getTodayIsoDate(d);
 }
 
 export function getTodayIsoDate(date: Date = new Date()): string {

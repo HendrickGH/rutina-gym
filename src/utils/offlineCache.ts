@@ -87,14 +87,29 @@ export async function warmAllOfflineMedia(
         entry.cacheName === 'exercise-photos-v1' ? photosCache : gifsCache;
 
       try {
-        const res = await fetch(entry.url, { mode: 'cors' });
+        let res = await fetch(entry.url, { mode: 'cors' });
+        if (!res.ok) {
+          res = await fetch(entry.url, { mode: 'cors', cache: 'reload' });
+        }
         if (res.ok) {
           await cache.put(entry.url, res.clone());
           cachedCount += 1;
           onProgress?.(cachedCount, totalCount);
         }
       } catch {
-        // Skip failed fetch gracefully when network drops mid-sync
+        try {
+          const retryRes = await fetch(entry.url, {
+            mode: 'cors',
+            cache: 'reload',
+          });
+          if (retryRes.ok) {
+            await cache.put(entry.url, retryRes.clone());
+            cachedCount += 1;
+            onProgress?.(cachedCount, totalCount);
+          }
+        } catch {
+          // Skip failed fetch gracefully when network drops mid-sync
+        }
       }
     }
   }

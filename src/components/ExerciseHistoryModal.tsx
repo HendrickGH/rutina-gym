@@ -1,5 +1,6 @@
 import { Award, History, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import type {
   ExerciseItem,
   WeightUnit,
@@ -23,21 +24,15 @@ export function ExerciseHistoryModal({
   onClose,
 }: ExerciseHistoryModalProps) {
   const [chartMetric, setChartMetric] = useState<'e1rm' | 'volume'>('e1rm');
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!exercise) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [exercise, onClose]);
+  useDialogFocus(exercise !== null, onClose, dialogRef);
 
   if (!exercise) {
     return null;
   }
 
-  const pr = getExercisePersonalRecord(exercise.id, history);
+  const pr = getExercisePersonalRecord(exercise.id, history, { targetUnit: unit });
   const progressSeries = getExerciseProgressSeries(exercise.id, history);
   const matchingSessions = history
     .map((session) => {
@@ -46,6 +41,8 @@ export function ExerciseHistoryModal({
       return {
         id: session.id,
         date: session.date,
+        unit: session.unit ?? unit,
+        effort: log.effort,
         sets: log.sets,
         totalVolume: log.totalVolume,
       };
@@ -80,17 +77,17 @@ export function ExerciseHistoryModal({
       .join(' ');
 
     return (
-      <div className="rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] p-3">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#ECEFF3] p-0.5 text-[11px] font-semibold">
+      <div className="border-t border-[var(--divider-hairline)] pt-4">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="grid grid-cols-2 gap-2 border-b border-[var(--divider-hairline)] text-[12px] font-semibold">
             <button
               type="button"
               onClick={() => setChartMetric('e1rm')}
               className={[
-                'min-h-[32px] rounded-md px-2',
+                'tactile-btn min-h-[44px] border-b-2 px-2 transition-colors',
                 chartMetric === 'e1rm'
-                  ? 'bg-[#111418] text-white'
-                  : 'text-[#525B68]',
+                  ? 'border-[#111315] text-[var(--ink-primary)]'
+                  : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
               ].join(' ')}
             >
               1RM est.
@@ -99,17 +96,17 @@ export function ExerciseHistoryModal({
               type="button"
               onClick={() => setChartMetric('volume')}
               className={[
-                'min-h-[32px] rounded-md px-2',
+                'tactile-btn min-h-[44px] border-b-2 px-2 transition-colors',
                 chartMetric === 'volume'
-                  ? 'bg-[#111418] text-white'
-                  : 'text-[#525B68]',
+                  ? 'border-[#111315] text-[var(--ink-primary)]'
+                  : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
               ].join(' ')}
             >
               Volumen
             </button>
           </div>
 
-          <span className="font-mono text-[12px] text-[#525B68] tabular-nums">
+          <span className="font-mono text-[12px] text-[var(--ink-secondary)] tabular-nums">
             {minVal} → {maxVal} {unit}
           </span>
         </div>
@@ -122,7 +119,7 @@ export function ExerciseHistoryModal({
         >
           <polyline
             fill="none"
-            stroke="#D97706"
+            stroke="#C25E00"
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -134,8 +131,8 @@ export function ExerciseHistoryModal({
               cx={pt.x}
               cy={pt.y}
               r="3"
-              fill="#FFFFFF"
-              stroke="#D97706"
+              fill="#F8F8F6"
+              stroke="#C25E00"
               strokeWidth="2"
             />
           ))}
@@ -149,22 +146,24 @@ export function ExerciseHistoryModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="ex-history-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#111418]/50 p-3 backdrop-blur-xs sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#111315]/50 p-3 backdrop-blur-xs sm:p-6"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#E2E6EC] bg-white shadow-2xl"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-[#F8F8F6] shadow-[var(--shadow-floating)] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[#E2E6EC] p-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--divider-hairline)] p-4 sm:px-6">
           <div className="min-w-0">
             <h2
               id="ex-history-title"
-              className="text-[17px] font-semibold leading-snug text-[#111418]"
+              className="text-[18px] font-semibold leading-snug text-[var(--ink-primary)]"
             >
               {exercise.name}
             </h2>
-            <p className="mt-0.5 text-[13px] text-[#525B68]">
+            <p className="mt-0.5 text-[13px] text-[var(--ink-secondary)]">
               Historial de cargas y récords
             </p>
           </div>
@@ -172,28 +171,29 @@ export function ExerciseHistoryModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar historial"
-            className="tactile-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] text-[#111418]"
+            className="tactile-btn btn-ghost h-11 w-11 shrink-0 text-[var(--ink-primary)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] p-3">
-              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#525B68]">
-                <Award className="h-3.5 w-3.5 text-[#D97706]" aria-hidden="true" />
-                Peso máximo (PR)
+        <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+          {/* Monumental PR / 1RM Readout directly on paper */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
+                <Award className="h-3.5 w-3.5 text-[#C25E00]" aria-hidden="true" />
+                Peso máximo PR
               </div>
-              <p className="mt-1 font-mono text-[18px] font-semibold text-[#111418] tabular-nums">
+              <p className="font-display mt-1 text-[34px] font-bold leading-none tracking-wide text-[var(--ink-primary)] tabular-nums">
                 {pr.maxWeight !== null ? `${pr.maxWeight} ${unit}` : '—'}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] p-3">
-              <div className="text-[12px] font-medium text-[#525B68]">
+            <div className="border-l border-[var(--divider-hairline)] pl-4">
+              <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
                 1RM estimado
               </div>
-              <p className="mt-1 font-mono text-[18px] font-semibold text-[#111418] tabular-nums">
+              <p className="font-display mt-1 text-[34px] font-bold leading-none tracking-wide text-[var(--ink-primary)] tabular-nums">
                 {pr.bestEstimated1RM > 0 ? `${pr.bestEstimated1RM} ${unit}` : '—'}
               </p>
             </div>
@@ -202,45 +202,58 @@ export function ExerciseHistoryModal({
           {renderChart()}
 
           {matchingSessions.length === 0 ? (
-            <div className="rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] p-6 text-center">
+            <div className="border-t border-[var(--divider-hairline)] py-8 text-center">
               <History
-                className="mx-auto h-7 w-7 text-[#94A3B8]"
+                className="mx-auto h-7 w-7 text-[var(--ink-muted)]"
                 aria-hidden="true"
               />
-              <p className="mt-2 text-[14px] font-medium text-[#111418]">
+              <p className="mt-2 text-[14px] font-medium text-[var(--ink-primary)]">
                 Sin registros guardados todavía
               </p>
-              <p className="mt-1 text-[13px] text-[#525B68]">
-                Anota tus series y presiona &ldquo;Guardar sesión&rdquo; al terminar para ver tu progresión.
+              <p className="mt-1 text-[13px] text-[var(--ink-secondary)]">
+                Anota tus series y se guardarán automáticamente en tu historial para ver tu progresión.
               </p>
             </div>
           ) : (
-            <ul className="space-y-2.5">
-              {matchingSessions.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-[#111418]">
-                      {formatDisplayDate(entry.date)}
-                    </span>
-                    <span className="font-mono text-[12px] text-[#525B68] tabular-nums">
-                      Volumen: {entry.totalVolume.toLocaleString('es-ES')} {unit}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {entry.sets.map((s, idx) => (
-                      <span
-                        key={idx}
-                        className="rounded-lg border border-[#E2E6EC] bg-white px-2.5 py-1 font-mono text-[12px] font-medium text-[#111418] tabular-nums"
-                      >
-                        S{idx + 1}: {s.weight ?? 0} {unit} × {s.reps ?? 0}
+            <ul className="divide-y divide-[var(--divider-hairline)] border-t border-[var(--divider-hairline)]">
+              {matchingSessions.map((entry) => {
+                let workingNum = 0;
+                let warmupNum = 0;
+                return (
+                  <li key={entry.id} className="py-3.5 last:pb-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-[var(--ink-primary)]">
+                        {formatDisplayDate(entry.date)}
                       </span>
-                    ))}
-                  </div>
-                </li>
-              ))}
+                      <span className="font-mono text-[12px] text-[var(--ink-secondary)] tabular-nums">
+                        Volumen: {entry.totalVolume.toLocaleString('es-ES')} {entry.unit}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 font-mono text-[12px] leading-relaxed text-[var(--ink-primary)] tabular-nums">
+                      {entry.sets.map((s, idx) => {
+                        const label = s.isWarmup
+                          ? `W${(warmupNum += 1)}`
+                          : `S${(workingNum += 1)}`;
+                        return (
+                          <span key={idx}>
+                            {idx > 0 && (
+                              <span className="mx-1.5 text-[#9498A0]">·</span>
+                            )}
+                            <span
+                              className={
+                                s.isWarmup ? 'font-semibold text-[#C25E00]' : ''
+                              }
+                            >
+                              {label}
+                            </span>{' '}
+                            {s.weight ?? 0}×{s.reps ?? 0} {entry.unit}
+                          </span>
+                        );
+                      })}
+                    </p>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

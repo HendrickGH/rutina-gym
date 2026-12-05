@@ -15,31 +15,35 @@ export function RestView({
   onSelectDay,
 }: RestViewProps) {
   return (
-    <section aria-label="Guía de descanso" className="space-y-3">
-      <div className="rounded-2xl border border-[#E2E6EC] bg-white p-4 sm:p-5">
-        <h2 className="text-[18px] font-semibold text-[#111418]">
+    <section
+      aria-label="Guía de descanso"
+      className="space-y-6 border-t border-[var(--divider-hairline)] pt-6"
+    >
+      <div>
+        <h2 className="text-[20px] font-semibold text-[var(--ink-primary)]">
           {guidance.headline}
         </h2>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-[#525B68]">
+        <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--ink-secondary)]">
           {guidance.summary}
         </p>
 
-        <ul className="mt-4 space-y-2.5">
+        <ul className="mt-5 divide-y divide-[var(--divider-hairline)] border-t border-[var(--divider-hairline)]">
           {guidance.tips.map((tip, index) => {
             const Icon = TIP_ICONS[index % TIP_ICONS.length];
             return (
               <li
                 key={tip.title}
-                className="flex items-start gap-3 rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] p-3.5"
+                className="flex items-start gap-3 py-4 last:pb-0"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#525B68] border border-[#E2E6EC]">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
+                <Icon
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-secondary)]"
+                  aria-hidden="true"
+                />
                 <div>
-                  <h3 className="text-[15px] font-semibold text-[#111418]">
+                  <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">
                     {tip.title}
                   </h3>
-                  <p className="mt-0.5 text-[14px] leading-relaxed text-[#525B68]">
+                  <p className="mt-0.5 text-[14px] leading-relaxed text-[var(--ink-secondary)]">
                     {tip.detail}
                   </p>
                 </div>
@@ -52,15 +56,15 @@ export function RestView({
       <button
         type="button"
         onClick={() => onSelectDay(nextTrainingDay.key)}
-        className="tactile-btn flex min-h-[52px] w-full items-center justify-between rounded-2xl border border-[#E2E6EC] bg-white px-4 py-3 text-left text-[#111418] hover:border-[#CBD2DC]"
+        className="tactile-btn flex min-h-[52px] w-full items-center justify-between border-y border-[var(--divider-hairline)] py-3 text-left text-[var(--ink-primary)] hover:border-[#111315]"
       >
-        <span className="text-[14px] font-medium text-[#525B68]">
+        <span className="text-[14px] font-medium text-[var(--ink-secondary)]">
           Consultar siguiente sesión:{' '}
-          <strong className="font-semibold text-[#111418]">
+          <strong className="font-semibold text-[var(--ink-primary)]">
             {nextTrainingDay.label}
           </strong>
         </span>
-        <ArrowRight className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+        <ArrowRight className="h-4 w-4 shrink-0 text-[#C25E00]" aria-hidden="true" />
       </button>
     </section>
   );

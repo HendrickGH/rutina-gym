@@ -1,115 +1,212 @@
+import { Sparkles, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CardioChecklist } from './components/CardioChecklist';
+import { CooldownBanner } from './components/CooldownBanner';
+import type { ComparisonUserDataset } from './components/CoupleComparisonPanel';
 import { DayHeaderProgress } from './components/DayHeaderProgress';
 import { DayNav } from './components/DayNav';
-import { ExerciseCard } from './components/ExerciseCard';
+import { ExerciseCard, type SetSlotTarget } from './components/ExerciseCard';
 import { ExerciseHistoryModal } from './components/ExerciseHistoryModal';
-import { ImageZoomModal } from './components/ImageZoomModal';
+import {
+  ImageZoomModal,
+  type ZoomMediaTarget,
+} from './components/ImageZoomModal';
+import { PlateCalculatorModal } from './components/PlateCalculatorModal';
+import { PostWorkoutCardioBanner } from './components/PostWorkoutCardioBanner';
 import {
   ProfileMenuDrawer,
   type ProfileTab,
 } from './components/ProfileMenuDrawer';
-import {
-  RestTimerBar,
-  type ActiveRestTimerState,
-} from './components/RestTimerBar';
+import { ProfileOnboardingGate } from './components/ProfileOnboardingGate';
+import { RestTimerBar } from './components/RestTimerBar';
 import { RestView } from './components/RestView';
 import { WarmupBanner } from './components/WarmupBanner';
 import { WorkoutSummaryModal } from './components/WorkoutSummaryModal';
 import {
-  ROUTINE_BY_DAY,
-  WEEKLY_ROUTINE,
+  ALL_EXERCISES_BY_ID,
+  PROFILES_LIST,
+  TOTAL_EXTERNAL_MEDIA_COUNT,
   createEmptyDayProgress,
+  createEmptyWeeklyProgress,
   getDayKeyFromDate,
+  getRoutineByDayForProfile,
+  getWeeklyRoutineForProfile,
 } from './data/routine';
+import { useGistSync } from './hooks/useGistSync';
+import { useWorkoutTimers } from './hooks/useWorkoutTimers';
 import type {
+  BodyMeasurementEntry,
   BodyWeightEntry,
   CompletedExerciseLog,
   DayKey,
+  DayProgressState,
+  ExerciseEffort,
   ExerciseItem,
-  ExerciseMediaMode,
   ExerciseNotesMap,
-  SetTuple,
+  ExerciseOverride,
+  ExerciseOverridesMap,
+  PartnerCheerNote,
+  ProfileId,
+  SetPerformance,
   UserProfileSettings,
   WeeklyProgressMap,
+  WeightUnit,
   WorkoutSessionLog,
 } from './types/routine';
 import {
   computeWeeklyCalorieSummary,
+  convertWeight,
   estimateSessionCalories,
   toKg,
 } from './utils/calories';
-import {
-  playRestCompleteChime,
-  primeAudioContext,
-  triggerVibration,
-} from './utils/feedback';
 import {
   inspectOfflineMediaCache,
   warmAllOfflineMedia,
   type OfflineCacheStatus,
 } from './utils/offlineCache';
+import { getEffectiveDayExercises } from './utils/routineOverrides';
 import {
   calculateExerciseVolume,
-  createEmptySetTuple,
+  createEmptySetPerformance,
   createFullBackupPayload,
+  dismissCheerId,
   getAutoProgramContext,
   getCurrentWeekSessionCount,
+  getDailyTimeMetricKey,
   getDayStats,
   getExercisePersonalRecord,
-  getLastExercisePerformance,
+  getRecentExercisePerformances,
   getLocalStorageUsageBytes,
+  hasSelectedProfile,
   isExerciseCompleted,
+  loadActiveProfileId,
+  loadBodyMeasurements,
   loadBodyWeightEntries,
+  loadDismissedCheerIds,
   loadExerciseNotes,
+  loadExerciseOverrides,
   loadManualRestDays,
+  loadPartnerCheer,
   loadProfileSettings,
+  loadProgressWeekKey,
   loadWeeklyProgress,
   loadWorkoutHistory,
   parseAndValidateBackup,
+  saveActiveProfileId,
+  saveBodyMeasurements,
   saveBodyWeightEntries,
   saveExerciseNotes,
+  saveExerciseOverrides,
   saveManualRestDays,
+  savePartnerCheer,
   saveProfileSettings,
+  saveProgressWeekKey,
   saveWeeklyProgress,
   saveWorkoutHistory,
   setProgramStartWeek,
+  type FullBackupPayload,
 } from './utils/storage';
-import { getTodayIsoDate } from './utils/time';
+import {
+  addDaysToIso,
+  getLocalIsoFromTimestamp,
+  getStartOfIsoWeek,
+  getTodayIsoDate,
+} from './utils/time';
 import { useWakeLock } from './utils/wakeLock';
 
-const NEXT_TRAINING_BY_REST_DAY: Record<'mie' | 'dom', { key: DayKey; label: string }> = {
-  mie: { key: 'jue', label: 'Jueves — Pierna y Core' },
-  dom: { key: 'lun', label: 'Lunes — Cardio Zona 2' },
-};
+function resolveSessionMinutes(params: {
+  manualMinutes?: number;
+  activeSeconds: number;
+  startedAt?: string | null;
+  category: 'strength' | 'cardio' | 'rest';
+  completedSetsCount: number;
+}): number {
+  if (params.manualMinutes !== undefined) return params.manualMinutes;
+  if (params.activeSeconds >= 60) {
+    return Math.max(10, Math.min(240, Math.round(params.activeSeconds / 60)));
+  }
+  if (params.startedAt) {
+    const elapsedMin = Math.round(
+      (Date.now() - new Date(params.startedAt).getTime()) / 60000
+    );
+    if (elapsedMin >= 15 && elapsedMin <= 180) {
+      return elapsedMin;
+    }
+  }
+  if (params.category === 'cardio') return 55;
+  return Math.max(
+    25,
+    Math.min(75, Math.max(1, params.completedSetsCount) * 3 + 12)
+  );
+}
+
+function updateExerciseSetsCollection(
+  rawSets: SetPerformance[] | undefined,
+  targetWorkingSets: number,
+  mutator: (warmups: SetPerformance[], workings: SetPerformance[]) => void
+): SetPerformance[] {
+  const list = (rawSets ?? []).map((s) => ({ ...s }));
+  const warmups = list.filter((s) => s.isWarmup);
+  const workings = list.filter((s) => !s.isWarmup);
+  while (workings.length < targetWorkingSets) {
+    workings.push(createEmptySetPerformance());
+  }
+  mutator(warmups, workings);
+  return [...warmups, ...workings];
+}
 
 export function App() {
-  const [todayKey] = useState<DayKey>(() => getDayKeyFromDate());
-  const [selectedDay, setSelectedDay] = useState<DayKey>(() => getDayKeyFromDate());
+  const [needsOnboarding, setNeedsOnboarding] = useState<boolean>(
+    () => !hasSelectedProfile()
+  );
+  const [activeProfileId, setActiveProfileId] = useState<ProfileId>(() =>
+    loadActiveProfileId()
+  );
+  const loadedProfileRef = useRef<ProfileId>(activeProfileId);
+
+  const [nowDate, setNowDate] = useState<Date>(() => new Date());
+  const todayIsoDate = useMemo(() => getTodayIsoDate(nowDate), [nowDate]);
+  const todayKey = useMemo(() => getDayKeyFromDate(nowDate), [nowDate]);
+  const currentWeekKey = useMemo(() => getStartOfIsoWeek(nowDate), [nowDate]);
+
+  const [selectedDay, setSelectedDay] = useState<DayKey>(() =>
+    getDayKeyFromDate()
+  );
   const [programContext, setProgramContext] = useState(() =>
-    getAutoProgramContext()
+    getAutoProgramContext(activeProfileId)
   );
   const [weeklyProgress, setWeeklyProgress] = useState<WeeklyProgressMap>(() =>
-    loadWeeklyProgress()
+    loadWeeklyProgress(activeProfileId)
   );
   const [profile, setProfile] = useState<UserProfileSettings>(() =>
-    loadProfileSettings()
+    loadProfileSettings(activeProfileId)
   );
   const [bodyWeightEntries, setBodyWeightEntries] = useState<BodyWeightEntry[]>(
-    () => loadBodyWeightEntries()
+    () => loadBodyWeightEntries(activeProfileId)
   );
+  const [bodyMeasurements, setBodyMeasurements] = useState<
+    BodyMeasurementEntry[]
+  >(() => loadBodyMeasurements(activeProfileId));
   const [workoutHistory, setWorkoutHistory] = useState<WorkoutSessionLog[]>(() =>
-    loadWorkoutHistory()
+    loadWorkoutHistory(activeProfileId)
   );
   const [exerciseNotes, setExerciseNotes] = useState<ExerciseNotesMap>(() =>
-    loadExerciseNotes()
+    loadExerciseNotes(activeProfileId)
   );
+  const [exerciseOverrides, setExerciseOverrides] =
+    useState<ExerciseOverridesMap>(() => loadExerciseOverrides(activeProfileId));
   const [manualRestDays, setManualRestDays] = useState<string[]>(() =>
-    loadManualRestDays()
+    loadManualRestDays(activeProfileId)
   );
+  const [outgoingCheer, setOutgoingCheer] = useState<PartnerCheerNote | null>(
+    () => loadPartnerCheer(activeProfileId)
+  );
+  const [dismissedCheerIds, setDismissedCheerIds] = useState<string[]>(() =>
+    loadDismissedCheerIds()
+  );
+
   const [savedSummarySession, setSavedSummarySession] =
     useState<WorkoutSessionLog | null>(null);
-
   const [manualDurationByDay, setManualDurationByDay] = useState<
     Partial<Record<DayKey, number>>
   >({});
@@ -122,88 +219,264 @@ export function App() {
   const [historyExercise, setHistoryExercise] = useState<ExerciseItem | null>(
     null
   );
-  const [justSavedSession, setJustSavedSession] = useState(false);
+  const [plateCalcState, setPlateCalcState] = useState<{
+    exercise: ExerciseItem;
+    initialWeight: number | null;
+  } | null>(null);
+  const [zoomState, setZoomState] = useState<ZoomMediaTarget | null>(null);
 
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-
   const [offlineStatus, setOfflineStatus] = useState<OfflineCacheStatus>({
-    supported: true,
+    supported: typeof window !== 'undefined' && 'caches' in window,
     cachedCount: 0,
-    totalCount: 72,
+    totalCount: TOTAL_EXTERNAL_MEDIA_COUNT,
     isSyncing: false,
     isReady: false,
   });
-
-  const [zoomState, setZoomState] = useState<{
-    exercise: ExerciseItem;
-    initialMode: ExerciseMediaMode;
-  } | null>(null);
-
-  const [activeTimer, setActiveTimer] = useState<ActiveRestTimerState | null>(
-    null
-  );
-  const timerAlertSentRef = useRef(false);
-  const syncingRef = useRef(false);
+  const syncingOfflineRef = useRef(false);
 
   const wakeLock = useWakeLock(profile.keepScreenAwake);
 
+  const {
+    dailyTimeMetrics,
+    setDailyTimeMetrics,
+    currentDailyTimeMetric,
+    activeTimer,
+    reloadTimersForProfile,
+    toggleRoutineTimer,
+    ensureRoutineTimerStarted,
+    resetRoutineTimer,
+    startRestTimer,
+    toggleRestPause,
+    adjustRestSeconds,
+    restartRestTimer,
+    dismissRestTimer,
+  } = useWorkoutTimers({
+    activeProfileId,
+    todayIsoDate,
+    selectedDay,
+  });
+
+  // Persist profile-scoped states when active profile matches loaded ref
   useEffect(() => {
-    saveWeeklyProgress(weeklyProgress);
-  }, [weeklyProgress]);
+    if (loadedProfileRef.current !== activeProfileId) return;
+    saveWeeklyProgress(weeklyProgress, activeProfileId);
+  }, [weeklyProgress, activeProfileId]);
 
   useEffect(() => {
-    saveProfileSettings(profile);
-  }, [profile]);
+    if (loadedProfileRef.current !== activeProfileId) return;
+    saveProfileSettings(profile, activeProfileId);
+  }, [profile, activeProfileId]);
 
   useEffect(() => {
-    saveBodyWeightEntries(bodyWeightEntries);
-  }, [bodyWeightEntries]);
+    if (loadedProfileRef.current !== activeProfileId) return;
+    saveBodyWeightEntries(bodyWeightEntries, activeProfileId);
+  }, [bodyWeightEntries, activeProfileId]);
 
   useEffect(() => {
-    saveWorkoutHistory(workoutHistory);
-  }, [workoutHistory]);
+    if (loadedProfileRef.current !== activeProfileId) return;
+    saveBodyMeasurements(bodyMeasurements, activeProfileId);
+  }, [bodyMeasurements, activeProfileId]);
 
   useEffect(() => {
-    saveExerciseNotes(exerciseNotes);
-  }, [exerciseNotes]);
+    if (loadedProfileRef.current !== activeProfileId) return;
+    saveWorkoutHistory(workoutHistory, activeProfileId);
+  }, [workoutHistory, activeProfileId]);
 
   useEffect(() => {
-    saveManualRestDays(manualRestDays);
-  }, [manualRestDays]);
+    if (loadedProfileRef.current !== activeProfileId) return;
+    saveExerciseNotes(exerciseNotes, activeProfileId);
+  }, [exerciseNotes, activeProfileId]);
 
   useEffect(() => {
-    setJustSavedSession(false);
-  }, [selectedDay]);
+    if (loadedProfileRef.current !== activeProfileId) return;
+    saveExerciseOverrides(exerciseOverrides, activeProfileId);
+  }, [exerciseOverrides, activeProfileId]);
+
+  useEffect(() => {
+    if (loadedProfileRef.current !== activeProfileId) return;
+    saveManualRestDays(manualRestDays, activeProfileId);
+  }, [manualRestDays, activeProfileId]);
+
+  useEffect(() => {
+    if (loadedProfileRef.current !== activeProfileId) return;
+    savePartnerCheer(outgoingCheer, activeProfileId);
+  }, [outgoingCheer, activeProfileId]);
+
+  // Keep today's date & automatic ISO week reset updated if PWA remains open overnight
+  useEffect(() => {
+    const checkDateRollover = () => {
+      const nextNow = new Date();
+      const nextIso = getTodayIsoDate(nextNow);
+      if (nextIso === todayIsoDate) return;
+
+      const prevTodayKey = todayKey;
+      const nextTodayKey = getDayKeyFromDate(nextNow);
+      const nextWeekKey = getStartOfIsoWeek(nextNow);
+      const storedWeekKey = loadProgressWeekKey(activeProfileId);
+
+      setNowDate(nextNow);
+      setProgramContext(getAutoProgramContext(activeProfileId, nextNow));
+
+      if (storedWeekKey && storedWeekKey !== nextWeekKey) {
+        setWeeklyProgress(createEmptyWeeklyProgress());
+        saveProgressWeekKey(nextWeekKey, activeProfileId);
+        setManualDurationByDay({});
+      }
+
+      setSelectedDay((cur) => (cur === prevTodayKey ? nextTodayKey : cur));
+    };
+
+    const intervalId = window.setInterval(checkDateRollover, 60_000);
+    const handleVis = () => {
+      if (document.visibilityState === 'visible') {
+        checkDateRollover();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVis);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVis);
+    };
+  }, [todayIsoDate, todayKey, activeProfileId]);
+
+  const reloadProfileState = useCallback(
+    (targetProfileId: ProfileId) => {
+      loadedProfileRef.current = targetProfileId;
+      setProgramContext(getAutoProgramContext(targetProfileId));
+      setWeeklyProgress(loadWeeklyProgress(targetProfileId));
+      setProfile(loadProfileSettings(targetProfileId));
+      setBodyWeightEntries(loadBodyWeightEntries(targetProfileId));
+      setBodyMeasurements(loadBodyMeasurements(targetProfileId));
+      setWorkoutHistory(loadWorkoutHistory(targetProfileId));
+      setExerciseNotes(loadExerciseNotes(targetProfileId));
+      setExerciseOverrides(loadExerciseOverrides(targetProfileId));
+      setManualRestDays(loadManualRestDays(targetProfileId));
+      setOutgoingCheer(loadPartnerCheer(targetProfileId));
+      reloadTimersForProfile(targetProfileId);
+      setManualDurationByDay({});
+    },
+    [reloadTimersForProfile]
+  );
+
+  const buildActivePayload = useCallback(
+    (): FullBackupPayload =>
+      createFullBackupPayload({
+        profileId: activeProfileId,
+        profile,
+        bodyWeight: bodyWeightEntries,
+        history: workoutHistory,
+        notes: exerciseNotes,
+        weeklyProgress,
+        restDays: manualRestDays,
+        dailyTimeMetrics,
+        progressWeekKey: currentWeekKey,
+        overrides: exerciseOverrides,
+        bodyMeasurements,
+        outgoingCheer,
+      }),
+    [
+      activeProfileId,
+      profile,
+      bodyWeightEntries,
+      workoutHistory,
+      exerciseNotes,
+      weeklyProgress,
+      manualRestDays,
+      dailyTimeMetrics,
+      currentWeekKey,
+      exerciseOverrides,
+      bodyMeasurements,
+      outgoingCheer,
+    ]
+  );
+
+  const handleApplyMergedActivePayload = useCallback(
+    (merged: FullBackupPayload) => {
+      setProfile(merged.profile);
+      setBodyWeightEntries(merged.bodyWeight);
+      setBodyMeasurements(merged.bodyMeasurements ?? []);
+      setWorkoutHistory(merged.history);
+      setExerciseNotes(merged.notes);
+      setExerciseOverrides(merged.overrides ?? {});
+      setWeeklyProgress(merged.weeklyProgress);
+      setManualRestDays(merged.restDays ?? []);
+      if (merged.dailyTimeMetrics) {
+        setDailyTimeMetrics(merged.dailyTimeMetrics);
+      }
+      if (merged.outgoingCheer !== undefined) {
+        setOutgoingCheer(merged.outgoingCheer ?? null);
+      }
+      setProgramContext(getAutoProgramContext(activeProfileId));
+    },
+    [activeProfileId, setDailyTimeMetrics]
+  );
+
+  const {
+    gistConfig,
+    setGistConfig,
+    hasActivePendingGistSync,
+    isGistSyncing,
+    isRefreshingPartner,
+    partnerSyncError,
+    partnerDataVersion,
+    gistFeedback,
+    markLocalMutation,
+    handleCreateGist,
+    handlePushActiveProfile,
+    handlePullGist,
+    handleRefreshPartner,
+  } = useGistSync({
+    activeProfileId,
+    isOnline,
+    buildActivePayload,
+    onApplyMergedActivePayload: handleApplyMergedActivePayload,
+  });
+
+  const handleCompleteOnboarding = useCallback(
+    (chosenProfileId: ProfileId) => {
+      saveActiveProfileId(chosenProfileId);
+      setActiveProfileId(chosenProfileId);
+      reloadProfileState(chosenProfileId);
+      setNeedsOnboarding(false);
+    },
+    [reloadProfileState]
+  );
+
+  const handleSwitchDeviceProfile = useCallback(
+    (nextProfileId: ProfileId) => {
+      saveActiveProfileId(nextProfileId);
+      setActiveProfileId(nextProfileId);
+      reloadProfileState(nextProfileId);
+    },
+    [reloadProfileState]
+  );
 
   const handleSyncOffline = useCallback(async () => {
-    if (syncingRef.current || !navigator.onLine) {
-      return;
-    }
-    syncingRef.current = true;
+    if (syncingOfflineRef.current || !navigator.onLine) return;
+    syncingOfflineRef.current = true;
     setOfflineStatus((prev) => ({ ...prev, isSyncing: true }));
-
     try {
-      const result = await warmAllOfflineMedia((cachedCount, totalCount) => {
+      const res = await warmAllOfflineMedia((cachedCount, totalCount) => {
         setOfflineStatus({
           supported: true,
           cachedCount,
           totalCount,
           isSyncing: cachedCount < totalCount,
-          isReady: totalCount > 0 && cachedCount >= totalCount,
+          isReady: cachedCount >= totalCount,
         });
       });
-
       setOfflineStatus({
         supported: true,
-        cachedCount: result.cachedCount,
-        totalCount: result.totalCount,
+        cachedCount: res.cachedCount,
+        totalCount: res.totalCount,
         isSyncing: false,
-        isReady: result.totalCount > 0 && result.cachedCount >= result.totalCount,
+        isReady: res.cachedCount >= res.totalCount,
       });
     } finally {
-      syncingRef.current = false;
+      syncingOfflineRef.current = false;
     }
   }, []);
 
@@ -228,10 +501,13 @@ export function App() {
         cachedCount: info.cachedCount,
         totalCount: info.totalCount,
         isSyncing: false,
-        isReady: info.totalCount > 0 && info.cachedCount >= info.totalCount,
+        isReady: info.supported && info.cachedCount >= info.totalCount,
       });
-
-      if (info.supported && info.cachedCount < info.totalCount && navigator.onLine) {
+      if (
+        info.supported &&
+        info.cachedCount < info.totalCount &&
+        navigator.onLine
+      ) {
         window.setTimeout(() => {
           if (!cancelled) {
             void handleSyncOffline();
@@ -247,55 +523,45 @@ export function App() {
     };
   }, [handleSyncOffline]);
 
-  useEffect(() => {
-    if (!activeTimer || activeTimer.status !== 'running') {
-      return;
-    }
-
-    const intervalId = window.setInterval(() => {
-      setActiveTimer((current) => {
-        if (!current || current.status !== 'running') {
-          return current;
-        }
-        if (current.remainingSeconds <= 1) {
-          return {
-            ...current,
-            remainingSeconds: 0,
-            status: 'done',
-          };
-        }
-        return {
-          ...current,
-          remainingSeconds: current.remainingSeconds - 1,
-        };
-      });
-    }, 1000);
-
-    return () => window.clearInterval(intervalId);
-  }, [activeTimer?.status]);
-
-  useEffect(() => {
-    if (activeTimer?.status === 'done' && !timerAlertSentRef.current) {
-      timerAlertSentRef.current = true;
-      triggerVibration([200, 100, 200]);
-      playRestCompleteChime();
-    } else if (activeTimer?.status !== 'done') {
-      timerAlertSentRef.current = false;
-    }
-  }, [activeTimer?.status]);
+  const activeWeeklyRoutine = useMemo(
+    () => getWeeklyRoutineForProfile(activeProfileId),
+    [activeProfileId]
+  );
+  const activeRoutineByDay = useMemo(
+    () => getRoutineByDayForProfile(activeProfileId),
+    [activeProfileId]
+  );
 
   const { weekNumber, phase, setsCount } = programContext;
-  const currentRoutine = ROUTINE_BY_DAY[selectedDay];
+  const currentRoutine = activeRoutineByDay[selectedDay];
   const currentDayProgress = weeklyProgress[selectedDay];
+  const todayRoutine = activeRoutineByDay[todayKey];
+  const todayProgress = weeklyProgress[todayKey];
+
+  const effectiveExercises = useMemo(
+    () =>
+      getEffectiveDayExercises(
+        currentRoutine,
+        currentDayProgress,
+        exerciseOverrides
+      ),
+    [currentRoutine, currentDayProgress, exerciseOverrides]
+  );
 
   const dayStats = useMemo(
-    () => getDayStats(currentRoutine, currentDayProgress, phase),
-    [currentRoutine, currentDayProgress, phase]
+    () =>
+      getDayStats(
+        currentRoutine,
+        currentDayProgress,
+        phase,
+        exerciseOverrides
+      ),
+    [currentRoutine, currentDayProgress, phase, exerciseOverrides]
   );
 
   const weeklySessionsDone = useMemo(
-    () => getCurrentWeekSessionCount(workoutHistory),
-    [workoutHistory]
+    () => getCurrentWeekSessionCount(workoutHistory, nowDate),
+    [workoutHistory, nowDate]
   );
 
   const latestWeightKg = useMemo(() => {
@@ -304,28 +570,29 @@ export function App() {
     return toKg(latest.weight, profile.unit);
   }, [bodyWeightEntries, profile.unit]);
 
-  const activeMinutes = useMemo(() => {
-    const manual = manualDurationByDay[selectedDay];
-    if (manual !== undefined) return manual;
+  const activeMinutes = useMemo(
+    () =>
+      resolveSessionMinutes({
+        manualMinutes: manualDurationByDay[selectedDay],
+        activeSeconds: currentDailyTimeMetric.activeSeconds,
+        startedAt: currentDayProgress.startedAt,
+        category: currentRoutine.category,
+        completedSetsCount: dayStats.completedSetsCount,
+      }),
+    [
+      manualDurationByDay,
+      selectedDay,
+      currentDailyTimeMetric.activeSeconds,
+      currentDayProgress.startedAt,
+      currentRoutine.category,
+      dayStats.completedSetsCount,
+    ]
+  );
 
-    if (currentDayProgress.startedAt) {
-      const elapsedMin = Math.round(
-        (Date.now() - new Date(currentDayProgress.startedAt).getTime()) / 60000
-      );
-      if (elapsedMin >= 15 && elapsedMin <= 180) {
-        return elapsedMin;
-      }
-    }
-
-    if (currentRoutine.category === 'cardio') return 55;
-    return Math.max(25, Math.min(75, Math.max(1, dayStats.completedSetsCount) * 3 + 12));
-  }, [
-    manualDurationByDay,
-    selectedDay,
-    currentDayProgress.startedAt,
-    currentRoutine.category,
-    dayStats.completedSetsCount,
-  ]);
+  const postCardioDone = Boolean(
+    currentRoutine.optionalPostCardio &&
+      currentDayProgress.cardio[currentRoutine.optionalPostCardio.id]
+  );
 
   const calorieEstimate = useMemo(
     () =>
@@ -336,6 +603,8 @@ export function App() {
         totalVolumeKg: toKg(dayStats.totalVolume, profile.unit),
         latestWeightKg,
         profile,
+        weeklyRoutine: activeWeeklyRoutine,
+        postCardioDone,
       }),
     [
       currentRoutine,
@@ -344,117 +613,359 @@ export function App() {
       dayStats.totalVolume,
       profile,
       latestWeightKg,
+      activeWeeklyRoutine,
+      postCardioDone,
     ]
   );
 
   const weeklyCalories = useMemo(
-    () => computeWeeklyCalorieSummary(workoutHistory, latestWeightKg, profile),
-    [workoutHistory, latestWeightKg, profile]
+    () =>
+      computeWeeklyCalorieSummary(
+        workoutHistory,
+        latestWeightKg,
+        profile,
+        nowDate
+      ),
+    [workoutHistory, latestWeightKg, profile, nowDate]
   );
 
-  const storageBytesUsed = useMemo(() => getLocalStorageUsageBytes(), [
-    weeklyProgress,
-    profile,
-    bodyWeightEntries,
-    workoutHistory,
-    exerciseNotes,
-    manualRestDays,
-  ]);
+  const storageBytesUsed = useMemo(
+    () => getLocalStorageUsageBytes(),
+    [
+      weeklyProgress,
+      profile,
+      bodyWeightEntries,
+      bodyMeasurements,
+      workoutHistory,
+      exerciseNotes,
+      exerciseOverrides,
+      manualRestDays,
+      dailyTimeMetrics,
+    ]
+  );
 
-  const handleToggleWarmup = () => {
-    setJustSavedSession(false);
-    setWeeklyProgress((prev) => {
-      const dayState = prev[selectedDay];
-      const nextWarmup = !dayState.warmupDone;
-      return {
-        ...prev,
-        [selectedDay]: {
-          ...dayState,
-          startedAt: dayState.startedAt ?? new Date().toISOString(),
-          warmupDone: nextWarmup,
-        },
-      };
-    });
-  };
-
-  const handleToggleSet = (
-    exerciseId: string,
-    setIndex: number,
-    suggestedWeight: number | null,
-    suggestedReps: number | null
-  ) => {
-    setJustSavedSession(false);
-    setWeeklyProgress((prev) => {
-      const dayState = prev[selectedDay];
-      const existing = dayState.sets[exerciseId] ?? createEmptySetTuple();
-      const nextSets: SetTuple = existing.map((s) => ({ ...s })) as SetTuple;
-      const target = nextSets[setIndex];
-
-      const nextDone = !target.done;
-      target.done = nextDone;
-      if (nextDone) {
-        if (target.weight === null && suggestedWeight !== null) {
-          target.weight = suggestedWeight;
-        }
-        if (target.reps === null && suggestedReps !== null) {
-          target.reps = suggestedReps;
-        }
+  const resolveTargetSessionDate = useCallback(
+    (dayState: DayProgressState): string => {
+      if (selectedDay === todayKey) return todayIsoDate;
+      const startedDate = getLocalIsoFromTimestamp(dayState.startedAt);
+      if (startedDate && startedDate >= currentWeekKey) {
+        return startedDate;
       }
+      return todayIsoDate;
+    },
+    [selectedDay, todayKey, todayIsoDate, currentWeekKey]
+  );
 
-      const completedNow = isExerciseCompleted(nextSets, setsCount);
-      const nextCollapsed = { ...dayState.collapsed };
-      if (!completedNow) {
-        nextCollapsed[exerciseId] = false;
-      }
+  const buildSessionLogSnapshot = useCallback(
+    (nextDayState: DayProgressState, overrideMinutes?: number): WorkoutSessionLog | null => {
+      const targetDate = resolveTargetSessionDate(nextDayState);
+      const statsForNext = getDayStats(
+        currentRoutine,
+        nextDayState,
+        phase,
+        exerciseOverrides
+      );
+      const dayEffective = getEffectiveDayExercises(
+        currentRoutine,
+        nextDayState,
+        exerciseOverrides
+      );
 
-      return {
-        ...prev,
-        [selectedDay]: {
-          ...dayState,
-          startedAt: dayState.startedAt ?? new Date().toISOString(),
-          sets: {
-            ...dayState.sets,
-            [exerciseId]: nextSets,
-          },
-          collapsed: nextCollapsed,
-        },
-      };
-    });
-  };
+      const exerciseLogs: CompletedExerciseLog[] = [];
+      let totalVolume = 0;
 
-  const handleUpdateSetField = (
-    exerciseId: string,
-    setIndex: number,
-    field: 'weight' | 'reps',
-    value: number | null
-  ) => {
-    setJustSavedSession(false);
-    setWeeklyProgress((prev) => {
-      const dayState = prev[selectedDay];
-      const existing = dayState.sets[exerciseId] ?? createEmptySetTuple();
-      const nextSets: SetTuple = existing.map((s) => ({ ...s })) as SetTuple;
-      nextSets[setIndex][field] = value;
+      if (currentRoutine.category === 'strength') {
+        for (const item of dayEffective) {
+          const ex = item.activeExercise;
+          const list = nextDayState.sets[ex.id];
+          if (!list) continue;
+          const loggedSets = list
+            .filter((s) => s.done || s.weight !== null || s.reps !== null)
+            .map((s) => ({
+              weight: s.weight,
+              reps: s.reps,
+              ...(s.isWarmup ? { isWarmup: true } : {}),
+            }));
 
-      if (field === 'weight' && setIndex === 0 && value !== null) {
-        for (let i = 1; i < setsCount; i += 1) {
-          if (!nextSets[i].done && nextSets[i].weight === null) {
-            nextSets[i].weight = value;
+          if (loggedSets.length > 0) {
+            const exVol = calculateExerciseVolume(list);
+            totalVolume += exVol;
+            exerciseLogs.push({
+              exerciseId: ex.id,
+              name: ex.name,
+              sets: loggedSets,
+              ...(nextDayState.efforts?.[ex.id]
+                ? { effort: nextDayState.efforts[ex.id] }
+                : {}),
+              totalVolume: exVol,
+            });
           }
         }
       }
 
+      const cardioCount =
+        currentRoutine.category === 'cardio' && currentRoutine.cardioBlocks
+          ? currentRoutine.cardioBlocks.filter(
+              (b) => nextDayState.cardio[b.id]
+            ).length
+          : undefined;
+
+      const isPostCardioDone = Boolean(
+        currentRoutine.optionalPostCardio &&
+          nextDayState.cardio[currentRoutine.optionalPostCardio.id]
+      );
+
+      const hasLoggableWork =
+        exerciseLogs.length > 0 || (cardioCount ?? 0) > 0 || isPostCardioDone;
+      if (!hasLoggableWork) return null;
+
+      const metricKey = getDailyTimeMetricKey(targetDate, currentRoutine.key);
+      const dayMetric = dailyTimeMetrics[metricKey] ?? currentDailyTimeMetric;
+
+      const nextActiveMinutes = resolveSessionMinutes({
+        manualMinutes: overrideMinutes ?? manualDurationByDay[selectedDay],
+        activeSeconds: dayMetric.activeSeconds,
+        startedAt: nextDayState.startedAt,
+        category: currentRoutine.category,
+        completedSetsCount: statsForNext.completedSetsCount,
+      });
+
+      const restMinutes =
+        dayMetric.restSeconds >= 30
+          ? Math.round(dayMetric.restSeconds / 60)
+          : undefined;
+
+      const nextCalorieEstimate = estimateSessionCalories({
+        day: currentRoutine,
+        activeMinutes: nextActiveMinutes,
+        completedSetsCount: statsForNext.completedSetsCount,
+        totalVolumeKg: toKg(Math.round(totalVolume), profile.unit),
+        latestWeightKg,
+        profile,
+        weeklyRoutine: activeWeeklyRoutine,
+        postCardioDone: isPostCardioDone,
+      });
+
       return {
-        ...prev,
-        [selectedDay]: {
-          ...dayState,
-          startedAt: dayState.startedAt ?? new Date().toISOString(),
-          sets: {
-            ...dayState.sets,
-            [exerciseId]: nextSets,
-          },
-        },
+        id: `auto-${targetDate}-${currentRoutine.key}`,
+        date: targetDate,
+        dayKey: currentRoutine.key,
+        dayTitle: `${currentRoutine.fullLabel} — ${currentRoutine.title}`,
+        weekNumber,
+        warmupDone: nextDayState.warmupDone,
+        exercises: exerciseLogs,
+        cardioCompletedCount: cardioCount,
+        ...(isPostCardioDone ? { postCardioDone: true } : {}),
+        unit: profile.unit,
+        totalVolume: Math.round(totalVolume),
+        durationMinutes: nextCalorieEstimate.activeMinutes,
+        ...(restMinutes !== undefined ? { restMinutes } : {}),
+        activeCalories: nextCalorieEstimate.activeCalories,
+        restingUntilNextCalories: nextCalorieEstimate.restingUntilNextCalories,
+        createdAt: new Date().toISOString(),
       };
-    });
+    },
+    [
+      resolveTargetSessionDate,
+      currentRoutine,
+      phase,
+      exerciseOverrides,
+      dailyTimeMetrics,
+      currentDailyTimeMetric,
+      manualDurationByDay,
+      selectedDay,
+      profile,
+      latestWeightKg,
+      activeWeeklyRoutine,
+      weekNumber,
+    ]
+  );
+
+  const upsertAutoSessionLog = useCallback(
+    (nextDayState: DayProgressState, overrideMinutes?: number) => {
+      const nextLog = buildSessionLogSnapshot(nextDayState, overrideMinutes);
+      if (!nextLog) return;
+
+      setWorkoutHistory((prev) => {
+        const existingIdx = prev.findIndex(
+          (s) =>
+            s.id === nextLog.id ||
+            (s.date === nextLog.date && s.dayKey === nextLog.dayKey)
+        );
+        const existing = existingIdx >= 0 ? prev[existingIdx] : null;
+        const mergedLog: WorkoutSessionLog = {
+          ...nextLog,
+          id: existing?.id ?? nextLog.id,
+          createdAt: existing?.createdAt ?? nextLog.createdAt,
+        };
+
+        if (existingIdx >= 0) {
+          const updated = [...prev];
+          updated[existingIdx] = mergedLog;
+          return updated;
+        }
+        return [mergedLog, ...prev];
+      });
+    },
+    [buildSessionLogSnapshot]
+  );
+
+  const getTargetSetsForExercise = useCallback(
+    (exerciseId: string, dayState: DayProgressState) =>
+      Math.max(
+        1,
+        Math.min(
+          8,
+          dayState.setCounts?.[exerciseId] ??
+            exerciseOverrides[exerciseId]?.targetSets ??
+            setsCount
+        )
+      ),
+    [exerciseOverrides, setsCount]
+  );
+
+  const handleToggleWarmup = () => {
+    markLocalMutation();
+    if (profile.autoStartRoutineTimer !== false && selectedDay === todayKey) {
+      ensureRoutineTimerStarted(selectedDay);
+    }
+    const dayState = weeklyProgress[selectedDay];
+    const nextDayState: DayProgressState = {
+      ...dayState,
+      startedAt: dayState.startedAt ?? new Date().toISOString(),
+      warmupDone: !dayState.warmupDone,
+    };
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: nextDayState,
+    }));
+    upsertAutoSessionLog(nextDayState);
+  };
+
+  const handleToggleSet = (
+    exerciseId: string,
+    slot: SetSlotTarget,
+    suggestedWeight: number | null,
+    suggestedReps: number | null
+  ) => {
+    markLocalMutation();
+    if (profile.autoStartRoutineTimer !== false && selectedDay === todayKey) {
+      ensureRoutineTimerStarted(selectedDay);
+    }
+
+    const dayState = weeklyProgress[selectedDay];
+    const targetWorkingSets = getTargetSetsForExercise(exerciseId, dayState);
+    let becameDoneWorking = false;
+
+    const nextList = updateExerciseSetsCollection(
+      dayState.sets[exerciseId],
+      targetWorkingSets,
+      (warmups, workings) => {
+        const target =
+          slot.kind === 'warmup'
+            ? warmups[slot.warmupIndex]
+            : workings[slot.workingIndex];
+        if (!target) return;
+        const nextDone = !target.done;
+        target.done = nextDone;
+        if (nextDone) {
+          if (target.weight === null && suggestedWeight !== null) {
+            target.weight = suggestedWeight;
+          }
+          if (target.reps === null && suggestedReps !== null) {
+            target.reps = suggestedReps;
+          }
+          if (slot.kind === 'working') {
+            becameDoneWorking = true;
+          }
+        }
+      }
+    );
+
+    const completedNow = isExerciseCompleted(nextList, targetWorkingSets);
+    const nextCollapsed = { ...dayState.collapsed };
+    if (completedNow && profile.autoCollapseCompleted) {
+      nextCollapsed[exerciseId] = true;
+    } else if (!completedNow) {
+      nextCollapsed[exerciseId] = false;
+    }
+
+    const nextDayState: DayProgressState = {
+      ...dayState,
+      startedAt: dayState.startedAt ?? new Date().toISOString(),
+      sets: {
+        ...dayState.sets,
+        [exerciseId]: nextList,
+      },
+      collapsed: nextCollapsed,
+    };
+
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: nextDayState,
+    }));
+    upsertAutoSessionLog(nextDayState);
+
+    if (becameDoneWorking && profile.autoStartRestTimer !== false) {
+      const activeEx =
+        effectiveExercises.find((item) => item.activeExercise.id === exerciseId)
+          ?.activeExercise ?? ALL_EXERCISES_BY_ID[exerciseId];
+      if (activeEx) {
+        startRestTimer(activeEx);
+      }
+    }
+  };
+
+  const handleUpdateSetField = (
+    exerciseId: string,
+    slot: SetSlotTarget,
+    field: 'weight' | 'reps',
+    value: number | null
+  ) => {
+    markLocalMutation();
+    const dayState = weeklyProgress[selectedDay];
+    const targetWorkingSets = getTargetSetsForExercise(exerciseId, dayState);
+
+    const nextList = updateExerciseSetsCollection(
+      dayState.sets[exerciseId],
+      targetWorkingSets,
+      (warmups, workings) => {
+        const target =
+          slot.kind === 'warmup'
+            ? warmups[slot.warmupIndex]
+            : workings[slot.workingIndex];
+        if (!target) return;
+        target[field] = value;
+
+        if (
+          slot.kind === 'working' &&
+          field === 'weight' &&
+          slot.workingIndex === 0 &&
+          value !== null
+        ) {
+          for (let i = 1; i < workings.length; i += 1) {
+            if (!workings[i].done && workings[i].weight === null) {
+              workings[i].weight = value;
+            }
+          }
+        }
+      }
+    );
+
+    const nextDayState: DayProgressState = {
+      ...dayState,
+      startedAt: dayState.startedAt ?? new Date().toISOString(),
+      sets: {
+        ...dayState.sets,
+        [exerciseId]: nextList,
+      },
+    };
+
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: nextDayState,
+    }));
+    upsertAutoSessionLog(nextDayState);
   };
 
   const handleApplySuggestion = (
@@ -462,33 +973,192 @@ export function App() {
     weight: number | null,
     reps: number
   ) => {
-    setJustSavedSession(false);
-    setWeeklyProgress((prev) => {
-      const dayState = prev[selectedDay];
-      const existing = dayState.sets[exerciseId] ?? createEmptySetTuple();
-      const nextSets: SetTuple = existing.map((s) => ({ ...s })) as SetTuple;
+    markLocalMutation();
+    const dayState = weeklyProgress[selectedDay];
+    const targetWorkingSets = getTargetSetsForExercise(exerciseId, dayState);
 
-      for (let i = 0; i < setsCount; i += 1) {
-        if (!nextSets[i].done) {
-          if (weight !== null) nextSets[i].weight = weight;
-          nextSets[i].reps = reps;
+    const nextList = updateExerciseSetsCollection(
+      dayState.sets[exerciseId],
+      targetWorkingSets,
+      (_warmups, workings) => {
+        for (let i = 0; i < workings.length; i += 1) {
+          if (!workings[i].done) {
+            if (weight !== null) workings[i].weight = weight;
+            workings[i].reps = reps;
+          }
         }
       }
+    );
 
-      return {
-        ...prev,
-        [selectedDay]: {
-          ...dayState,
-          sets: {
-            ...dayState.sets,
-            [exerciseId]: nextSets,
-          },
-        },
-      };
+    const nextDayState: DayProgressState = {
+      ...dayState,
+      sets: {
+        ...dayState.sets,
+        [exerciseId]: nextList,
+      },
+    };
+
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: nextDayState,
+    }));
+    upsertAutoSessionLog(nextDayState);
+  };
+
+  const handleAddWorkingSet = (exerciseId: string, currentCount: number) => {
+    markLocalMutation();
+    const dayState = weeklyProgress[selectedDay];
+    const nextCount = Math.min(6, currentCount + 1);
+    const nextList = updateExerciseSetsCollection(
+      dayState.sets[exerciseId],
+      nextCount,
+      () => undefined
+    );
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: {
+        ...dayState,
+        sets: { ...dayState.sets, [exerciseId]: nextList },
+        setCounts: { ...(dayState.setCounts ?? {}), [exerciseId]: nextCount },
+      },
+    }));
+  };
+
+  const handleRemoveWorkingSet = (exerciseId: string, currentCount: number) => {
+    markLocalMutation();
+    const dayState = weeklyProgress[selectedDay];
+    const baseSets = exerciseOverrides[exerciseId]?.targetSets ?? setsCount;
+    const nextCount = Math.max(baseSets, currentCount - 1);
+    const nextList = updateExerciseSetsCollection(
+      dayState.sets[exerciseId],
+      nextCount,
+      (_warmups, workings) => {
+        if (workings.length > nextCount) {
+          workings.splice(nextCount);
+        }
+      }
+    );
+    const nextDayState: DayProgressState = {
+      ...dayState,
+      sets: { ...dayState.sets, [exerciseId]: nextList },
+      setCounts: { ...(dayState.setCounts ?? {}), [exerciseId]: nextCount },
+    };
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: nextDayState,
+    }));
+    upsertAutoSessionLog(nextDayState);
+  };
+
+  const handleAddWarmupSet = (exerciseId: string) => {
+    markLocalMutation();
+    const dayState = weeklyProgress[selectedDay];
+    const targetWorkingSets = getTargetSetsForExercise(exerciseId, dayState);
+    const nextList = updateExerciseSetsCollection(
+      dayState.sets[exerciseId],
+      targetWorkingSets,
+      (warmups) => {
+        if (warmups.length < 3) {
+          warmups.push({
+            ...createEmptySetPerformance(),
+            isWarmup: true,
+          });
+        }
+      }
+    );
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: {
+        ...dayState,
+        sets: { ...dayState.sets, [exerciseId]: nextList },
+      },
+    }));
+  };
+
+  const handleRemoveWarmupSet = (exerciseId: string) => {
+    markLocalMutation();
+    const dayState = weeklyProgress[selectedDay];
+    const targetWorkingSets = getTargetSetsForExercise(exerciseId, dayState);
+    const nextList = updateExerciseSetsCollection(
+      dayState.sets[exerciseId],
+      targetWorkingSets,
+      (warmups) => {
+        warmups.pop();
+      }
+    );
+    const nextDayState: DayProgressState = {
+      ...dayState,
+      sets: { ...dayState.sets, [exerciseId]: nextList },
+    };
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: nextDayState,
+    }));
+    upsertAutoSessionLog(nextDayState);
+  };
+
+  const handleSetEffort = (
+    exerciseId: string,
+    effort: ExerciseEffort | null
+  ) => {
+    markLocalMutation();
+    const dayState = weeklyProgress[selectedDay];
+    const nextEfforts = { ...(dayState.efforts ?? {}) };
+    if (effort) {
+      nextEfforts[exerciseId] = effort;
+    } else {
+      delete nextEfforts[exerciseId];
+    }
+    const nextDayState: DayProgressState = {
+      ...dayState,
+      efforts: nextEfforts,
+    };
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: nextDayState,
+    }));
+    upsertAutoSessionLog(nextDayState);
+  };
+
+  const handleSwapExercise = (
+    baseExerciseId: string,
+    targetExerciseId: string | null
+  ) => {
+    markLocalMutation();
+    const dayState = weeklyProgress[selectedDay];
+    const nextSwaps = { ...(dayState.swaps ?? {}) };
+    if (targetExerciseId) {
+      nextSwaps[baseExerciseId] = targetExerciseId;
+    } else {
+      delete nextSwaps[baseExerciseId];
+    }
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: {
+        ...dayState,
+        swaps: nextSwaps,
+      },
+    }));
+  };
+
+  const handleUpdateOverride = (
+    exerciseId: string,
+    next: ExerciseOverride | null
+  ) => {
+    markLocalMutation();
+    setExerciseOverrides((prev) => {
+      const updated = { ...prev };
+      if (!next) {
+        delete updated[exerciseId];
+      } else {
+        updated[exerciseId] = next;
+      }
+      return updated;
     });
   };
 
   const handleChangeNote = (exerciseId: string, value: string) => {
+    markLocalMutation();
     setExerciseNotes((prev) => {
       const next = { ...prev };
       if (value.trim() === '') {
@@ -501,6 +1171,7 @@ export function App() {
   };
 
   const handleToggleCollapse = (exerciseId: string) => {
+    markLocalMutation();
     setWeeklyProgress((prev) => {
       const dayState = prev[selectedDay];
       const currentlyCollapsed = Boolean(dayState.collapsed[exerciseId]);
@@ -518,80 +1189,29 @@ export function App() {
   };
 
   const handleToggleCardioBlock = (blockId: string) => {
-    setJustSavedSession(false);
-    setWeeklyProgress((prev) => {
-      const dayState = prev[selectedDay];
-      const nextValue = !dayState.cardio[blockId];
-      return {
-        ...prev,
-        [selectedDay]: {
-          ...dayState,
-          startedAt: dayState.startedAt ?? new Date().toISOString(),
-          cardio: {
-            ...dayState.cardio,
-            [blockId]: nextValue,
-          },
-        },
-      };
-    });
-  };
-
-  const handleSaveSession = () => {
-    const todayIso = getTodayIsoDate();
-    const exerciseLogs: CompletedExerciseLog[] = [];
-    let totalVolume = 0;
-
-    if (currentRoutine.category === 'strength' && currentRoutine.exercises) {
-      for (const ex of currentRoutine.exercises) {
-        const tuple = currentDayProgress.sets[ex.id];
-        if (!tuple) continue;
-        const loggedSets = tuple
-          .slice(0, setsCount)
-          .filter((s) => s.done || s.weight !== null || s.reps !== null)
-          .map((s) => ({ weight: s.weight, reps: s.reps }));
-
-        if (loggedSets.length > 0) {
-          const exVol = calculateExerciseVolume(tuple, setsCount);
-          totalVolume += exVol;
-          exerciseLogs.push({
-            exerciseId: ex.id,
-            name: ex.name,
-            sets: loggedSets,
-            totalVolume: exVol,
-          });
-        }
-      }
+    markLocalMutation();
+    if (profile.autoStartRoutineTimer !== false && selectedDay === todayKey) {
+      ensureRoutineTimerStarted(selectedDay);
     }
-
-    const cardioCount =
-      currentRoutine.category === 'cardio' && currentRoutine.cardioBlocks
-        ? currentRoutine.cardioBlocks.filter((b) => currentDayProgress.cardio[b.id])
-            .length
-        : undefined;
-
-    const newLog: WorkoutSessionLog = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      date: todayIso,
-      dayKey: currentRoutine.key,
-      dayTitle: `${currentRoutine.fullLabel} — ${currentRoutine.title}`,
-      weekNumber,
-      warmupDone: currentDayProgress.warmupDone,
-      exercises: exerciseLogs,
-      cardioCompletedCount: cardioCount,
-      totalVolume: Math.round(totalVolume),
-      durationMinutes: calorieEstimate.activeMinutes,
-      activeCalories: calorieEstimate.activeCalories,
-      restingUntilNextCalories: calorieEstimate.restingUntilNextCalories,
-      createdAt: new Date().toISOString(),
+    const dayState = weeklyProgress[selectedDay];
+    const nextValue = !dayState.cardio[blockId];
+    const nextDayState: DayProgressState = {
+      ...dayState,
+      startedAt: dayState.startedAt ?? new Date().toISOString(),
+      cardio: {
+        ...dayState.cardio,
+        [blockId]: nextValue,
+      },
     };
-
-    setWorkoutHistory((prev) => [newLog, ...prev]);
-    setJustSavedSession(true);
-    setSavedSummarySession(newLog);
+    setWeeklyProgress((prev) => ({
+      ...prev,
+      [selectedDay]: nextDayState,
+    }));
+    upsertAutoSessionLog(nextDayState);
   };
 
   const handleResetDay = () => {
-    setJustSavedSession(false);
+    markLocalMutation();
     setManualDurationByDay((prev) => {
       const next = { ...prev };
       delete next[selectedDay];
@@ -603,55 +1223,19 @@ export function App() {
     }));
   };
 
-  const handleStartRest = (exercise: ExerciseItem) => {
-    primeAudioContext();
-    timerAlertSentRef.current = false;
-    setActiveTimer({
-      exerciseId: exercise.id,
-      exerciseName: exercise.name,
-      totalSeconds: exercise.restSeconds,
-      remainingSeconds: exercise.restSeconds,
-      status: 'running',
-    });
-  };
-
-  const handleToggleTimerPause = () => {
-    setActiveTimer((prev) => {
-      if (!prev || prev.status === 'done') return prev;
-      return {
-        ...prev,
-        status: prev.status === 'running' ? 'paused' : 'running',
-      };
-    });
-  };
-
-  const handleAdjustTimer = (delta: number) => {
-    setActiveTimer((prev) => {
-      if (!prev) return prev;
-      const nextSeconds = Math.max(5, prev.remainingSeconds + delta);
-      return {
-        ...prev,
-        totalSeconds: Math.max(prev.totalSeconds, nextSeconds),
-        remainingSeconds: nextSeconds,
-        status: prev.status === 'done' ? 'running' : prev.status,
-      };
-    });
-  };
-
-  const handleRestartTimer = () => {
-    primeAudioContext();
-    timerAlertSentRef.current = false;
-    setActiveTimer((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        remainingSeconds: prev.totalSeconds,
-        status: 'running',
-      };
-    });
+  const handleOpenSummary = () => {
+    const targetDate = resolveTargetSessionDate(currentDayProgress);
+    const saved = workoutHistory.find(
+      (s) => s.date === targetDate && s.dayKey === currentRoutine.key
+    );
+    const snapshot = saved ?? buildSessionLogSnapshot(currentDayProgress);
+    if (snapshot) {
+      setSavedSummarySession(snapshot);
+    }
   };
 
   const handleAddBodyWeight = (entry: Omit<BodyWeightEntry, 'id'>) => {
+    markLocalMutation();
     const newEntry: BodyWeightEntry = {
       ...entry,
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -662,14 +1246,35 @@ export function App() {
   };
 
   const handleDeleteBodyWeight = (id: string) => {
+    markLocalMutation();
     setBodyWeightEntries((prev) => prev.filter((item) => item.id !== id));
   };
 
+  const handleAddBodyMeasurement = (
+    entry: Omit<BodyMeasurementEntry, 'id'>
+  ) => {
+    markLocalMutation();
+    const newEntry: BodyMeasurementEntry = {
+      ...entry,
+      id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setBodyMeasurements((prev) =>
+      [...prev, newEntry].sort((a, b) => a.date.localeCompare(b.date))
+    );
+  };
+
+  const handleDeleteBodyMeasurement = (id: string) => {
+    markLocalMutation();
+    setBodyMeasurements((prev) => prev.filter((item) => item.id !== id));
+  };
+
   const handleDeleteHistorySession = (id: string) => {
+    markLocalMutation();
     setWorkoutHistory((prev) => prev.filter((item) => item.id !== id));
   };
 
   const handleToggleManualRestDay = (dateIso: string) => {
+    markLocalMutation();
     setManualRestDays((prev) =>
       prev.includes(dateIso)
         ? prev.filter((d) => d !== dateIso)
@@ -678,91 +1283,291 @@ export function App() {
   };
 
   const handleChangeWeekNumber = (targetWeek: number) => {
-    setProgramStartWeek(targetWeek);
-    setProgramContext(getAutoProgramContext());
+    markLocalMutation();
+    setProgramStartWeek(targetWeek, activeProfileId);
+    setProgramContext(getAutoProgramContext(activeProfileId));
+  };
+
+  const handleUpdateProfile = (nextProfile: UserProfileSettings) => {
+    markLocalMutation();
+    setProfile(nextProfile);
+  };
+
+  const handleChangeUnit = (nextUnit: WeightUnit) => {
+    if (nextUnit === profile.unit) return;
+    const prevUnit = profile.unit;
+    markLocalMutation();
+
+    setBodyWeightEntries((prev) =>
+      prev.map((entry) => ({
+        ...entry,
+        weight: convertWeight(entry.weight, prevUnit, nextUnit, 1),
+      }))
+    );
+
+    setProfile((prev) => ({
+      ...prev,
+      unit: nextUnit,
+      targetBodyWeight:
+        prev.targetBodyWeight !== null
+          ? convertWeight(prev.targetBodyWeight, prevUnit, nextUnit, 1)
+          : null,
+    }));
+  };
+
+  const handleSendCheer = (emoji: string, message: string) => {
+    markLocalMutation();
+    setOutgoingCheer({
+      id: `ch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      fromProfileId: activeProfileId,
+      emoji,
+      message,
+      dateIso: todayIsoDate,
+      createdAt: new Date().toISOString(),
+    });
+  };
+
+  const handleDismissIncomingCheer = (cheerId: string) => {
+    setDismissedCheerIds(dismissCheerId(cheerId));
   };
 
   const handleExportBackup = () => {
-    const payload = createFullBackupPayload({
-      profile,
-      bodyWeight: bodyWeightEntries,
-      history: workoutHistory,
-      notes: exerciseNotes,
-      weeklyProgress,
-      restDays: manualRestDays,
-    });
+    const payload = buildActivePayload();
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `rutina-gym-respaldo-${getTodayIsoDate()}.json`;
+    a.download = `rutina-gym-${activeProfileId}-respaldo-${getTodayIsoDate()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   const handleImportBackup = (jsonText: string) => {
-    const restored = parseAndValidateBackup(jsonText);
+    const restored = parseAndValidateBackup(jsonText, activeProfileId);
     if (!restored) {
       return {
         ok: false,
         message: 'El archivo no tiene un formato de respaldo válido.',
       };
     }
-    setProfile(restored.profile);
-    setBodyWeightEntries(restored.bodyWeight);
-    setWorkoutHistory(restored.history);
-    setExerciseNotes(restored.notes);
-    setWeeklyProgress(restored.weeklyProgress);
-    setManualRestDays(restored.restDays ?? []);
-    setProgramContext(getAutoProgramContext());
+    markLocalMutation();
+    if (restored.programStartDate) {
+      try {
+        window.localStorage.setItem(
+          `rutina_gym_${activeProfileId}_start_date_v1`,
+          restored.programStartDate
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    handleApplyMergedActivePayload(restored);
 
     return {
       ok: true,
-      message: `Respaldo restaurado (${restored.history.length} sesiones, ${restored.bodyWeight.length} registros de peso).`,
+      message: `Respaldo restaurado en ${PROFILES_LIST.find((p) => p.id === activeProfileId)?.label ?? activeProfileId} con ${restored.history.length} sesiones y ${restored.bodyWeight.length} registros de peso.`,
     };
   };
 
+  const buildComparisonDataset = useCallback(
+    (pid: ProfileId): ComparisonUserDataset => {
+      const label = pid === 'perfil-1' ? 'Hendrick' : 'Ariana';
+      if (pid === activeProfileId) {
+        return {
+          profileId: pid,
+          label,
+          profile,
+          history: workoutHistory,
+          bodyWeightEntries,
+          manualRestDays,
+          currentDayRoutine: todayRoutine,
+          currentDayProgress: todayProgress,
+          setsCount,
+          hasAnySyncedData:
+            workoutHistory.length > 0 || bodyWeightEntries.length > 0,
+        };
+      }
+
+      const partnerProfile = loadProfileSettings(pid);
+      const partnerHistory = loadWorkoutHistory(pid);
+      const partnerBodyWeight = loadBodyWeightEntries(pid);
+      const partnerRestDays = loadManualRestDays(pid);
+      const partnerProgress = loadWeeklyProgress(pid);
+      const partnerProgram = getAutoProgramContext(pid);
+      const partnerRoutineByDay = getRoutineByDayForProfile(pid);
+      const partnerTodayRoutine = partnerRoutineByDay[todayKey];
+
+      return {
+        profileId: pid,
+        label,
+        profile: partnerProfile,
+        history: partnerHistory,
+        bodyWeightEntries: partnerBodyWeight,
+        manualRestDays: partnerRestDays,
+        currentDayRoutine: partnerTodayRoutine,
+        currentDayProgress: partnerProgress[todayKey],
+        setsCount: partnerProgram.setsCount,
+        hasAnySyncedData:
+          partnerHistory.length > 0 ||
+          (pid === 'perfil-2' && partnerBodyWeight.length > 0),
+      };
+    },
+    [
+      activeProfileId,
+      profile,
+      workoutHistory,
+      bodyWeightEntries,
+      manualRestDays,
+      todayRoutine,
+      todayProgress,
+      setsCount,
+      todayKey,
+      partnerDataVersion,
+    ]
+  );
+
+  const hendrickComparison = useMemo(
+    () => buildComparisonDataset('perfil-1'),
+    [buildComparisonDataset]
+  );
+  const arianaComparison = useMemo(
+    () => buildComparisonDataset('perfil-2'),
+    [buildComparisonDataset]
+  );
+
+  const partnerId: ProfileId =
+    activeProfileId === 'perfil-1' ? 'perfil-2' : 'perfil-1';
+  const partnerMeta =
+    PROFILES_LIST.find((p) => p.id === partnerId) ?? PROFILES_LIST[1];
+  const partnerDataset =
+    partnerId === 'perfil-1' ? hendrickComparison : arianaComparison;
+
+  const partnerPulse = useMemo(() => {
+    const trainedToday = partnerDataset.history.some(
+      (s) => s.date === todayIsoDate
+    );
+    const liveToday =
+      getLocalIsoFromTimestamp(
+        partnerDataset.currentDayProgress?.startedAt
+      ) === todayIsoDate;
+    if (!trainedToday && !liveToday) return null;
+    const planTitle = partnerDataset.currentDayRoutine?.title ?? 'Entrenando';
+    const shortTitle = planTitle.split('(')[0].trim();
+    return {
+      label: partnerMeta.label,
+      detail: `${partnerMeta.label} · ${shortTitle}`,
+      dotClass: partnerMeta.accentDotClass,
+    };
+  }, [partnerDataset, partnerMeta, todayIsoDate]);
+
+  const incomingCheer = useMemo(() => {
+    const raw = loadPartnerCheer(partnerId);
+    if (!raw) return null;
+    const yesterdayIso = addDaysToIso(todayIsoDate, -1);
+    if (raw.dateIso < yesterdayIso) return null;
+    if (dismissedCheerIds.includes(raw.id)) return null;
+    return raw;
+  }, [partnerId, todayIsoDate, dismissedCheerIds, partnerDataVersion]);
+
+  const nextRestTrainingDay = useMemo(() => {
+    const nextKey: DayKey = selectedDay === 'mie' ? 'jue' : 'lun';
+    const nextDay = activeRoutineByDay[nextKey];
+    return {
+      key: nextKey,
+      label: `${nextDay.fullLabel} — ${nextDay.title}`,
+    };
+  }, [activeRoutineByDay, selectedDay]);
+
+  const activeProfileLabel =
+    PROFILES_LIST.find((p) => p.id === activeProfileId)?.label ?? 'Usuario';
+
+  if (needsOnboarding) {
+    return <ProfileOnboardingGate onSelectProfile={handleCompleteOnboarding} />;
+  }
+
   return (
-    <div className="min-h-svh bg-[#F6F7F9] text-[#111418]">
+    <div className="min-h-svh bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       <DayNav
-        days={WEEKLY_ROUTINE}
+        days={activeWeeklyRoutine}
         selectedDay={selectedDay}
         todayKey={todayKey}
-        weekNumber={weekNumber}
-        setsCount={setsCount}
         phase={phase}
         weeklyProgress={weeklyProgress}
-        isOnline={isOnline}
-        offlineStatus={offlineStatus}
+        partnerPulse={partnerPulse}
         onSelectDay={setSelectedDay}
-        onSyncOffline={() => void handleSyncOffline()}
         onOpenMenu={() => setMenuState({ isOpen: true, tab: 'weight' })}
+        onOpenCompare={() => setMenuState({ isOpen: true, tab: 'compare' })}
       />
 
       <main
         id="main-content"
         className={[
-          'mx-auto w-full max-w-2xl space-y-4 px-3 pt-4 sm:px-5 lg:max-w-5xl',
-          activeTimer ? 'pb-40 sm:pb-32' : 'pb-12',
+          'mx-auto w-full max-w-2xl space-y-6 px-4 pt-6 sm:px-6 lg:max-w-5xl',
+          activeTimer ? 'pb-40 sm:pb-32' : 'pb-14',
         ].join(' ')}
       >
+        {incomingCheer && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 border-b border-[var(--divider-hairline)] pb-4"
+          >
+            <button
+              type="button"
+              onClick={() => setMenuState({ isOpen: true, tab: 'compare' })}
+              className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 border-l-2 border-[#C25E00] pl-3 text-left"
+            >
+              <span className="text-[18px] leading-none" aria-hidden="true">
+                {incomingCheer.emoji}
+              </span>
+              <span className="min-w-0 text-[13px] text-[var(--ink-primary)]">
+                <strong className="font-semibold text-[#C25E00]">
+                  {partnerMeta.label}:
+                </strong>{' '}
+                {incomingCheer.message}
+              </span>
+              <Sparkles
+                className="h-3.5 w-3.5 shrink-0 text-[#C25E00]"
+                aria-hidden="true"
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDismissIncomingCheer(incomingCheer.id)}
+              aria-label="Cerrar mensaje de pareja"
+              className="tactile-btn btn-ghost h-11 w-11 shrink-0 text-[#C25E00]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         <DayHeaderProgress
           day={currentRoutine}
           isToday={selectedDay === todayKey}
+          todayDayLabel={todayRoutine.fullLabel}
           stats={dayStats}
           unit={profile.unit}
           activeMinutes={activeMinutes}
           calorieEstimate={calorieEstimate}
           hasBodyWeightLogged={latestWeightKg !== null}
-          justSavedSession={justSavedSession}
-          onChangeActiveMinutes={(mins) =>
-            setManualDurationByDay((prev) => ({ ...prev, [selectedDay]: mins }))
-          }
-          onSaveSession={handleSaveSession}
+          isOnline={isOnline}
+          hasPendingGistSync={hasActivePendingGistSync}
+          dailyTimeMetric={currentDailyTimeMetric}
+          isRestTimerRunning={activeTimer?.status === 'running'}
+          onToggleRoutineTimer={toggleRoutineTimer}
+          onResetRoutineTimer={resetRoutineTimer}
+          onChangeActiveMinutes={(mins) => {
+            markLocalMutation();
+            setManualDurationByDay((prev) => ({
+              ...prev,
+              [selectedDay]: mins,
+            }));
+            upsertAutoSessionLog(currentDayProgress, mins);
+          }}
+          onOpenSummary={handleOpenSummary}
           onResetDay={handleResetDay}
-          onOpenHistory={() => setMenuState({ isOpen: true, tab: 'calendar' })}
         />
 
         {currentRoutine.category === 'strength' && (
@@ -770,35 +1575,68 @@ export function App() {
             {currentRoutine.warmupNote && (
               <WarmupBanner
                 text={currentRoutine.warmupNote}
+                examples={currentRoutine.warmupExamples}
                 isDone={currentDayProgress.warmupDone}
                 onToggleDone={handleToggleWarmup}
+                onZoomExample={(example) =>
+                  setZoomState({
+                    kind: 'example',
+                    title: example.label,
+                    subtitle: 'Calentamiento previo',
+                    example,
+                  })
+                }
               />
             )}
 
             <section
               aria-label="Ejercicios del día"
-              className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start"
+              className="grid grid-cols-1 gap-y-12 lg:grid-cols-2 lg:items-start lg:gap-x-10 lg:gap-y-12"
             >
-              {currentRoutine.exercises?.map((exercise, index) => {
-                const sets = currentDayProgress.sets[exercise.id] ?? createEmptySetTuple();
-                const completed = isExerciseCompleted(sets, setsCount);
-                const collapsed = Boolean(currentDayProgress.collapsed[exercise.id]);
+              {effectiveExercises.map((item, index) => {
+                const { baseExercise, activeExercise, isSwapped } = item;
+                const sets = currentDayProgress.sets[activeExercise.id] ?? [];
+                const targetWorkingSets = getTargetSetsForExercise(
+                  activeExercise.id,
+                  currentDayProgress
+                );
+                const completed = isExerciseCompleted(sets, targetWorkingSets);
+                const collapsed = Boolean(
+                  currentDayProgress.collapsed[activeExercise.id]
+                );
+                const historyOptions = {
+                  excludeDateIso: todayIsoDate,
+                  excludeDayKey: currentRoutine.key,
+                  targetUnit: profile.unit,
+                };
+                const recentLogs = getRecentExercisePerformances(
+                  activeExercise.id,
+                  workoutHistory,
+                  3,
+                  historyOptions
+                );
 
                 return (
                   <ExerciseCard
-                    key={exercise.id}
+                    key={`${baseExercise.id}:${activeExercise.id}`}
                     index={index}
-                    exercise={exercise}
+                    baseExerciseId={baseExercise.id}
+                    exercise={activeExercise}
+                    isSwapped={isSwapped}
+                    override={exerciseOverrides[activeExercise.id]}
                     sets={sets}
-                    activeSetsCount={setsCount}
+                    targetWorkingSets={targetWorkingSets}
                     isCompleted={completed}
                     isCollapsed={collapsed}
                     unit={profile.unit}
-                    note={exerciseNotes[exercise.id] ?? ''}
-                    lastLog={getLastExercisePerformance(exercise.id, workoutHistory)}
+                    note={exerciseNotes[activeExercise.id] ?? ''}
+                    effort={currentDayProgress.efforts?.[activeExercise.id]}
+                    lastLog={recentLogs[0] ?? null}
+                    recentLogs={recentLogs}
                     personalRecord={getExercisePersonalRecord(
-                      exercise.id,
-                      workoutHistory
+                      activeExercise.id,
+                      workoutHistory,
+                      historyOptions
                     )}
                     activeTimer={
                       activeTimer
@@ -812,17 +1650,69 @@ export function App() {
                     onToggleSet={handleToggleSet}
                     onUpdateSetField={handleUpdateSetField}
                     onApplySuggestion={handleApplySuggestion}
+                    onAddWorkingSet={handleAddWorkingSet}
+                    onRemoveWorkingSet={handleRemoveWorkingSet}
+                    onAddWarmupSet={handleAddWarmupSet}
+                    onRemoveWarmupSet={handleRemoveWarmupSet}
+                    onSetEffort={handleSetEffort}
+                    onSwapExercise={handleSwapExercise}
+                    onUpdateOverride={handleUpdateOverride}
+                    onOpenPlateCalc={(ex, weight) =>
+                      setPlateCalcState({ exercise: ex, initialWeight: weight })
+                    }
                     onChangeNote={handleChangeNote}
                     onToggleCollapse={handleToggleCollapse}
-                    onStartRest={handleStartRest}
+                    onStartRest={startRestTimer}
                     onOpenZoom={(ex, initialMode) =>
-                      setZoomState({ exercise: ex, initialMode })
+                      setZoomState({
+                        kind: 'exercise',
+                        exercise: ex,
+                        initialMode,
+                      })
                     }
                     onOpenHistory={(ex) => setHistoryExercise(ex)}
                   />
                 );
               })}
             </section>
+
+            {currentRoutine.optionalPostCardio && (
+              <PostWorkoutCardioBanner
+                item={currentRoutine.optionalPostCardio}
+                isDone={Boolean(
+                  currentDayProgress.cardio[
+                    currentRoutine.optionalPostCardio.id
+                  ]
+                )}
+                onToggleDone={() =>
+                  handleToggleCardioBlock(currentRoutine.optionalPostCardio!.id)
+                }
+                onZoomExample={(example) =>
+                  setZoomState({
+                    kind: 'example',
+                    title: example.label,
+                    subtitle: currentRoutine.optionalPostCardio!.title,
+                    example,
+                  })
+                }
+              />
+            )}
+
+            {currentRoutine.cooldownNote &&
+              currentRoutine.cooldownExamples && (
+                <CooldownBanner
+                  text={currentRoutine.cooldownNote}
+                  examples={currentRoutine.cooldownExamples}
+                  onZoomExample={(example) =>
+                    setZoomState({
+                      kind: 'example',
+                      title: example.label,
+                      subtitle: 'Enfriamiento y estiramientos',
+                      example,
+                    })
+                  }
+                />
+              )}
           </>
         )}
 
@@ -831,20 +1721,26 @@ export function App() {
             blocks={currentRoutine.cardioBlocks}
             checkedMap={currentDayProgress.cardio}
             onToggleBlock={handleToggleCardioBlock}
+            onZoomExample={(example, contextTitle) =>
+              setZoomState({
+                kind: 'example',
+                title: example.label,
+                subtitle: contextTitle,
+                example,
+              })
+            }
           />
         )}
 
         {currentRoutine.category === 'rest' && currentRoutine.restGuidance && (
           <RestView
             guidance={currentRoutine.restGuidance}
-            nextTrainingDay={
-              NEXT_TRAINING_BY_REST_DAY[selectedDay === 'mie' ? 'mie' : 'dom']
-            }
+            nextTrainingDay={nextRestTrainingDay}
             onSelectDay={setSelectedDay}
           />
         )}
 
-        <footer className="pt-2 text-center text-[13px] text-[#525B68]">
+        <footer className="pt-2 text-center text-[13px] text-[var(--ink-secondary)]">
           Progreso local · Fotos vía{' '}
           <a
             href="https://github.com/yuhonas/free-exercise-db"
@@ -869,16 +1765,15 @@ export function App() {
       {activeTimer && (
         <RestTimerBar
           timer={activeTimer}
-          onTogglePause={handleToggleTimerPause}
-          onAdjustSeconds={handleAdjustTimer}
-          onRestart={handleRestartTimer}
-          onDismiss={() => setActiveTimer(null)}
+          onTogglePause={toggleRestPause}
+          onAdjustSeconds={adjustRestSeconds}
+          onRestart={restartRestTimer}
+          onDismiss={dismissRestTimer}
         />
       )}
 
       <ImageZoomModal
-        exercise={zoomState?.exercise ?? null}
-        initialMode={zoomState?.initialMode ?? 'start'}
+        target={zoomState}
         onClose={() => setZoomState(null)}
       />
 
@@ -889,31 +1784,68 @@ export function App() {
         onClose={() => setHistoryExercise(null)}
       />
 
+      <PlateCalculatorModal
+        isOpen={plateCalcState !== null}
+        exerciseName={plateCalcState?.exercise.name ?? ''}
+        exerciseDbId={plateCalcState?.exercise.dbId ?? ''}
+        initialWeight={plateCalcState?.initialWeight ?? null}
+        unit={profile.unit}
+        onClose={() => setPlateCalcState(null)}
+      />
+
       <ProfileMenuDrawer
         isOpen={menuState.isOpen}
         initialTab={menuState.tab}
+        activeProfileId={activeProfileId}
+        todayKey={todayKey}
+        weeklyRoutine={activeWeeklyRoutine}
         profile={profile}
         weekNumber={weekNumber}
         weeklySessionsDone={weeklySessionsDone}
         weeklyCalories={weeklyCalories}
         bodyWeightEntries={bodyWeightEntries}
+        bodyMeasurements={bodyMeasurements}
         workoutHistory={workoutHistory}
         manualRestDays={manualRestDays}
-        currentDayRoutine={currentRoutine}
-        currentDayProgress={currentDayProgress}
+        todayRoutine={todayRoutine}
+        todayProgress={todayProgress}
         setsCount={setsCount}
         storageBytesUsed={storageBytesUsed}
         wakeLockSupported={wakeLock.supported}
         wakeLockActive={wakeLock.isActive}
+        offlineStatus={offlineStatus}
+        gistConfig={gistConfig}
+        isOnline={isOnline}
+        hasPendingGistSync={hasActivePendingGistSync}
+        isGistSyncing={isGistSyncing}
+        gistFeedback={gistFeedback}
+        hendrickComparison={hendrickComparison}
+        arianaComparison={arianaComparison}
+        incomingCheer={incomingCheer}
+        outgoingCheer={outgoingCheer}
+        isRefreshingPartner={isRefreshingPartner}
+        partnerSyncError={partnerSyncError}
         onClose={() => setMenuState((prev) => ({ ...prev, isOpen: false }))}
-        onUpdateProfile={setProfile}
+        onChangeUnit={handleChangeUnit}
+        onUpdateProfile={handleUpdateProfile}
         onAddBodyWeight={handleAddBodyWeight}
         onDeleteBodyWeight={handleDeleteBodyWeight}
+        onAddBodyMeasurement={handleAddBodyMeasurement}
+        onDeleteBodyMeasurement={handleDeleteBodyMeasurement}
         onDeleteHistorySession={handleDeleteHistorySession}
         onToggleManualRestDay={handleToggleManualRestDay}
         onChangeWeekNumber={handleChangeWeekNumber}
+        onSwitchDeviceProfile={handleSwitchDeviceProfile}
+        onSendCheer={handleSendCheer}
+        onDismissIncomingCheer={handleDismissIncomingCheer}
         onExportBackup={handleExportBackup}
         onImportBackup={handleImportBackup}
+        onUpdateGistConfig={setGistConfig}
+        onCreateGist={handleCreateGist}
+        onPushActiveProfile={handlePushActiveProfile}
+        onPullGist={handlePullGist}
+        onRefreshPartner={handleRefreshPartner}
+        onRetryOfflineCache={() => void handleSyncOffline()}
       />
 
       <WorkoutSummaryModal
@@ -923,6 +1855,7 @@ export function App() {
         setsCount={setsCount}
         unit={profile.unit}
         history={workoutHistory}
+        profileLabel={activeProfileLabel}
         onOpenCalendar={() => {
           setSavedSummarySession(null);
           setMenuState({ isOpen: true, tab: 'calendar' });

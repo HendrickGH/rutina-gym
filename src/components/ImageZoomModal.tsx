@@ -1,37 +1,58 @@
 import { ImageOff, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { buildExerciseGifUrl, buildExerciseImageUrl } from '../data/routine';
-import type { ExerciseItem, ExerciseMediaMode } from '../types/routine';
+import { useDialogFocus } from '../hooks/useDialogFocus';
+import type {
+  ExerciseItem,
+  ExerciseMediaMode,
+  MediaExampleItem,
+} from '../types/routine';
+
+export type ZoomMediaTarget =
+  | {
+      kind: 'exercise';
+      exercise: ExerciseItem;
+      initialMode: ExerciseMediaMode;
+    }
+  | {
+      kind: 'example';
+      title: string;
+      subtitle: string;
+      example: MediaExampleItem;
+    };
 
 interface ImageZoomModalProps {
-  exercise: ExerciseItem | null;
-  initialMode: ExerciseMediaMode;
+  target: ZoomMediaTarget | null;
   onClose: () => void;
 }
 
-export function ImageZoomModal({
-  exercise,
-  initialMode,
-  onClose,
-}: ImageZoomModalProps) {
-  const [mode, setMode] = useState<ExerciseMediaMode>(initialMode);
+export function ImageZoomModal({ target, onClose }: ImageZoomModalProps) {
+  const initialExerciseMode =
+    target?.kind === 'exercise' ? target.initialMode : 'gif';
+  const [mode, setMode] = useState<ExerciseMediaMode>(initialExerciseMode);
   const [prevKey, setPrevKey] = useState<string>('');
   const [hasError, setHasError] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  const currentKey = exercise ? `${exercise.id}:${initialMode}` : '';
+  const currentKey = !target
+    ? ''
+    : target.kind === 'exercise'
+      ? `ex:${target.exercise.id}:${target.initialMode}`
+      : `sample:${target.example.id}`;
+
   if (currentKey !== prevKey) {
     setPrevKey(currentKey);
-    setMode(initialMode);
+    setMode(initialExerciseMode);
     setHasError(false);
   }
 
+  useDialogFocus(target !== null, onClose, dialogRef);
+
   useEffect(() => {
-    if (!exercise) return;
+    if (target?.kind !== 'exercise') return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      } else if (event.key === 'ArrowLeft') {
+      if (event.key === 'ArrowLeft') {
         setMode('start');
         setHasError(false);
       } else if (event.key === 'ArrowRight') {
@@ -42,72 +63,93 @@ export function ImageZoomModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [exercise, onClose]);
+  }, [target]);
 
-  if (!exercise) {
+  if (!target) {
     return null;
   }
 
+  const isGif = target.kind === 'example' || mode === 'gif';
+  const title =
+    target.kind === 'exercise' ? target.exercise.name : target.title;
+  const subtitle =
+    target.kind === 'exercise' ? target.exercise.target : target.subtitle;
   const activeSrc =
-    mode === 'gif'
-      ? buildExerciseGifUrl(exercise.gifPath)
-      : buildExerciseImageUrl(exercise.images[mode === 'start' ? 0 : 1]);
-
+    target.kind === 'example'
+      ? buildExerciseGifUrl(target.example.gifPath)
+      : mode === 'gif'
+        ? buildExerciseGifUrl(target.exercise.gifPath)
+        : buildExerciseImageUrl(
+            target.exercise.images[mode === 'start' ? 0 : 1]
+          );
   const activeAlt =
-    mode === 'gif'
-      ? `${exercise.name} — demostración animada`
-      : `${exercise.name} — ${mode === 'start' ? 'Posición inicial' : 'Posición final'}`;
+    target.kind === 'example'
+      ? `${target.title} — demostración animada`
+      : mode === 'gif'
+        ? `${target.exercise.name} — demostración animada`
+        : `${target.exercise.name} — ${mode === 'start' ? 'Posición inicial' : 'Posición final'}`;
+  const cueText =
+    target.kind === 'exercise' ? target.exercise.cue : target.example.detail;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="zoom-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#111418]/50 p-3 backdrop-blur-xs sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#111315]/50 p-3 backdrop-blur-xs sm:p-6"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92svh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#E2E6EC] bg-white shadow-2xl"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="flex max-h-[92svh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-[#F8F8F6] shadow-[var(--shadow-floating)] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[#E2E6EC] p-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--divider-hairline)] p-4 sm:px-6">
           <div className="min-w-0">
             <h2
               id="zoom-modal-title"
-              className="text-[18px] font-semibold leading-snug text-[#111418]"
+              className="text-[18px] font-semibold leading-snug text-[var(--ink-primary)]"
             >
-              {exercise.name}
+              {title}
             </h2>
-            <p className="mt-0.5 text-[13px] text-[#525B68]">{exercise.target}</p>
+            <p className="mt-0.5 text-[13px] text-[var(--ink-secondary)]">
+              {subtitle}
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar vista ampliada"
-            className="tactile-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E6EC] bg-[#F6F7F9] text-[#111418] hover:border-[#CBD2DC]"
+            className="tactile-btn btn-ghost h-11 w-11 shrink-0 text-[var(--ink-primary)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="relative flex min-h-[240px] flex-1 items-center justify-center bg-[#F6F7F9] p-3">
+        <div className="relative flex min-h-[240px] flex-1 items-center justify-center bg-[#EAEAE5] p-3">
           {hasError ? (
             <div className="flex flex-col items-center gap-2 py-12 text-center">
-              <ImageOff className="h-8 w-8 text-[#64748B]" aria-hidden="true" />
-              <p className="text-[14px] text-[#525B68]">
+              <ImageOff
+                className="h-8 w-8 text-[var(--ink-muted)]"
+                aria-hidden="true"
+              />
+              <p className="text-[14px] text-[var(--ink-secondary)]">
                 No se pudo cargar este recurso sin conexión.
               </p>
             </div>
-          ) : mode === 'gif' ? (
+          ) : isGif ? (
             <img
               src={activeSrc}
+              crossOrigin="anonymous"
               alt={activeAlt}
               onError={() => setHasError(true)}
-              className="aspect-square h-[300px] max-h-[52svh] w-auto rounded-2xl border border-[#E2E6EC] bg-white p-2 object-contain"
+              className="aspect-square h-[300px] max-h-[52svh] w-auto rounded-lg bg-white p-2 object-contain"
             />
           ) : (
             <img
               src={activeSrc}
+              crossOrigin="anonymous"
               alt={activeAlt}
               onError={() => setHasError(true)}
               className="max-h-[55svh] w-full rounded-lg object-contain"
@@ -115,61 +157,65 @@ export function ImageZoomModal({
           )}
         </div>
 
-        <div className="space-y-3 border-t border-[#E2E6EC] bg-white p-4">
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              aria-pressed={mode === 'start'}
-              onClick={() => {
-                setMode('start');
-                setHasError(false);
-              }}
-              className={[
-                'tactile-btn min-h-[48px] rounded-xl border px-2 text-[13px] font-semibold sm:text-[14px]',
-                mode === 'start'
-                  ? 'border-[#111418] bg-[#111418] text-white'
-                  : 'border-[#E2E6EC] bg-[#F6F7F9] text-[#525B68]',
-              ].join(' ')}
-            >
-              Inicio
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === 'end'}
-              onClick={() => {
-                setMode('end');
-                setHasError(false);
-              }}
-              className={[
-                'tactile-btn min-h-[48px] rounded-xl border px-2 text-[13px] font-semibold sm:text-[14px]',
-                mode === 'end'
-                  ? 'border-[#111418] bg-[#111418] text-white'
-                  : 'border-[#E2E6EC] bg-[#F6F7F9] text-[#525B68]',
-              ].join(' ')}
-            >
-              Fin
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === 'gif'}
-              onClick={() => {
-                setMode('gif');
-                setHasError(false);
-              }}
-              className={[
-                'tactile-btn min-h-[48px] rounded-xl border px-2 text-[13px] font-semibold sm:text-[14px]',
-                mode === 'gif'
-                  ? 'border-[#D97706] bg-[#D97706] text-white'
-                  : 'border-[#E2E6EC] bg-[#F6F7F9] text-[#525B68]',
-              ].join(' ')}
-            >
-              GIF animado
-            </button>
-          </div>
+        <div className="space-y-3.5 bg-[#F8F8F6] p-4 sm:px-6">
+          {target.kind === 'exercise' && (
+            <div className="grid grid-cols-3 gap-2 border-b border-[var(--divider-hairline)]">
+              <button
+                type="button"
+                aria-pressed={mode === 'start'}
+                onClick={() => {
+                  setMode('start');
+                  setHasError(false);
+                }}
+                className={[
+                  'tactile-btn min-h-[46px] border-b-2 px-2 text-[13px] font-semibold transition-colors sm:text-[14px]',
+                  mode === 'start'
+                    ? 'border-[#111315] text-[var(--ink-primary)]'
+                    : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
+                ].join(' ')}
+              >
+                Inicio
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === 'end'}
+                onClick={() => {
+                  setMode('end');
+                  setHasError(false);
+                }}
+                className={[
+                  'tactile-btn min-h-[46px] border-b-2 px-2 text-[13px] font-semibold transition-colors sm:text-[14px]',
+                  mode === 'end'
+                    ? 'border-[#111315] text-[var(--ink-primary)]'
+                    : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
+                ].join(' ')}
+              >
+                Fin
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === 'gif'}
+                onClick={() => {
+                  setMode('gif');
+                  setHasError(false);
+                }}
+                className={[
+                  'tactile-btn min-h-[46px] border-b-2 px-2 text-[13px] font-semibold transition-colors sm:text-[14px]',
+                  mode === 'gif'
+                    ? 'border-[#C25E00] text-[#C25E00]'
+                    : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
+                ].join(' ')}
+              >
+                GIF animado
+              </button>
+            </div>
+          )}
 
-          <p className="rounded-xl border-l-2 border-[#D97706] bg-[#F6F7F9] px-3 py-2 text-[13px] leading-relaxed text-[#111418]">
-            <strong className="font-semibold text-[#B45309]">Clave articular:</strong>{' '}
-            {exercise.cue}
+          <p className="border-l-2 border-[#C25E00] py-0.5 pl-3 text-[13px] leading-relaxed text-[var(--ink-primary)]">
+            <strong className="font-semibold text-[#C25E00]">
+              {target.kind === 'exercise' ? 'Clave articular:' : 'Indicaciones:'}
+            </strong>{' '}
+            {cueText}
           </p>
         </div>
       </div>

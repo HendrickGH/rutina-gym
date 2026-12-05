@@ -4,13 +4,15 @@ import type {
   DayKey,
   DayRoutine,
   UserProfileSettings,
+  WeightUnit,
   WorkoutSessionLog,
 } from '../types/routine';
-import { getStartOfIsoWeek } from './time';
+import { addDaysToIso, getStartOfIsoWeek } from './time';
 
 export interface SessionCalorieEstimate {
   activeMinutes: number;
   activeCalories: number;
+  postCardioCalories: number;
   restingUntilNextCalories: number;
   hoursUntilNextWorkout: number;
   nextTrainingLabel: string;
@@ -21,10 +23,38 @@ export interface SessionCalorieEstimate {
 
 export const DEFAULT_WEIGHT_KG = 120;
 export const DEFAULT_HEIGHT_CM = 180;
+const DEFAULT_FEMALE_WEIGHT_KG = 65;
+const DEFAULT_FEMALE_HEIGHT_CM = 165;
 const DEFAULT_AGE_YEARS = 30;
+const POST_CARDIO_Z2_MINUTES = 22;
+const KG_PER_LB = 0.45359237;
 
-export function toKg(weight: number, unit: 'kg' | 'lb'): number {
-  return unit === 'lb' ? weight * 0.453592 : weight;
+function getFallbackWeightKg(profile: UserProfileSettings): number {
+  return profile.biologicalSex === 'female'
+    ? DEFAULT_FEMALE_WEIGHT_KG
+    : DEFAULT_WEIGHT_KG;
+}
+
+function getFallbackHeightCm(profile: UserProfileSettings): number {
+  return profile.biologicalSex === 'female'
+    ? DEFAULT_FEMALE_HEIGHT_CM
+    : DEFAULT_HEIGHT_CM;
+}
+
+export function toKg(weight: number, unit: WeightUnit): number {
+  return unit === 'lb' ? weight * KG_PER_LB : weight;
+}
+
+export function convertWeight(
+  weight: number,
+  from: WeightUnit,
+  to: WeightUnit,
+  decimals: number = 1
+): number {
+  if (from === to) return weight;
+  const factor = 10 ** decimals;
+  const converted = from === 'kg' ? weight / KG_PER_LB : weight * KG_PER_LB;
+  return Math.round(converted * factor) / factor;
 }
 
 /**
@@ -40,25 +70,30 @@ export function estimateDailyBmr(
   }
 ): number {
   const age = options?.age ?? DEFAULT_AGE_YEARS;
-  const heightCm = options?.heightCm ?? DEFAULT_HEIGHT_CM;
   const sex = options?.sex ?? 'male';
+  const heightCm =
+    options?.heightCm ??
+    (sex === 'female' ? DEFAULT_FEMALE_HEIGHT_CM : DEFAULT_HEIGHT_CM);
 
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
   const adjusted = sex === 'female' ? base - 161 : base + 5;
   return Math.max(1100, Math.round(adjusted));
 }
 
-export function getNextTrainingDayWindow(currentDayKey: DayKey): {
+export function getNextTrainingDayWindow(
+  currentDayKey: DayKey,
+  weeklyRoutine: DayRoutine[] = WEEKLY_ROUTINE
+): {
   hours: number;
   nextDayLabel: string;
 } {
-  const startIdx = WEEKLY_ROUTINE.findIndex((d) => d.key === currentDayKey);
+  const startIdx = weeklyRoutine.findIndex((d) => d.key === currentDayKey);
   if (startIdx === -1) {
     return { hours: 24, nextDayLabel: 'próximo entrenamiento' };
   }
 
   for (let offset = 1; offset <= 7; offset += 1) {
-    const candidate = WEEKLY_ROUTINE[(startIdx + offset) % WEEKLY_ROUTINE.length];
+    const candidate = weeklyRoutine[(startIdx + offset) % weeklyRoutine.length];
     if (candidate.category !== 'rest') {
       return {
         hours: offset * 24,
@@ -77,9 +112,11 @@ export function estimateSessionCalories(params: {
   totalVolumeKg: number;
   latestWeightKg: number | null;
   profile: UserProfileSettings;
+  weeklyRoutine?: DayRoutine[];
+  postCardioDone?: boolean;
 }): SessionCalorieEstimate {
-  const weightKg = params.latestWeightKg ?? DEFAULT_WEIGHT_KG;
-  const heightCm = params.profile.heightCm ?? DEFAULT_HEIGHT_CM;
+  const weightKg = params.latestWeightKg ?? getFallbackWeightKg(params.profile);
+  const heightCm = params.profile.heightCm ?? getFallbackHeightCm(params.profile);
   const safeMinutes = Math.max(10, Math.min(240, Math.round(params.activeMinutes)));
 
   // Active energy expenditure scales directly with total body mass moved (kcal = MET * kg * hours).
@@ -90,9 +127,14 @@ export function estimateSessionCalories(params: {
       : 0;
   const effectiveMet = baseMet + intensityBonus;
 
-  const activeCalories = Math.round(
+  const baseActiveCalories = Math.round(
     effectiveMet * weightKg * (safeMinutes / 60)
   );
+  const postCardioCalories =
+    params.day.category === 'strength' && params.postCardioDone
+      ? Math.round(6.3 * weightKg * (POST_CARDIO_Z2_MINUTES / 60))
+      : 0;
+  const activeCalories = baseActiveCalories + postCardioCalories;
 
   const bmrKcalPerDay = estimateDailyBmr(weightKg, {
     age: params.profile.age,
@@ -100,13 +142,19 @@ export function estimateSessionCalories(params: {
     sex: params.profile.biologicalSex,
   });
 
-  const nextWindow = getNextTrainingDayWindow(params.day.key);
-  const restingHours = Math.max(1, nextWindow.hours - safeMinutes / 60);
+  const nextWindow = getNextTrainingDayWindow(
+    params.day.key,
+    params.weeklyRoutine ?? WEEKLY_ROUTINE
+  );
+  const totalActiveHours =
+    (safeMinutes + (postCardioCalories > 0 ? POST_CARDIO_Z2_MINUTES : 0)) / 60;
+  const restingHours = Math.max(1, nextWindow.hours - totalActiveHours);
   const restingUntilNextCalories = Math.round((bmrKcalPerDay / 24) * restingHours);
 
   return {
     activeMinutes: safeMinutes,
     activeCalories,
+    postCardioCalories,
     restingUntilNextCalories,
     hoursUntilNextWorkout: nextWindow.hours,
     nextTrainingLabel: nextWindow.nextDayLabel,
@@ -124,14 +172,16 @@ export interface WeeklyCalorieSummary {
   activeMinutes: number;
 }
 
-export function computeWeeklyCalorieSummary(
-  history: WorkoutSessionLog[],
-  latestWeightKg: number | null,
-  profile: UserProfileSettings,
-  now: Date = new Date()
-): WeeklyCalorieSummary {
-  const weekStart = getStartOfIsoWeek(now);
-  const thisWeek = history.filter((s) => s.date >= weekStart);
+export function computeWeeklyCalorieSummaryForRange(params: {
+  history: WorkoutSessionLog[];
+  latestWeightKg: number | null;
+  profile: UserProfileSettings;
+  weekStartIso: string;
+  weekEndIso: string;
+}): WeeklyCalorieSummary {
+  const thisWeek = params.history.filter(
+    (s) => s.date >= params.weekStartIso && s.date <= params.weekEndIso
+  );
 
   let activeCalories = 0;
   let activeMinutes = 0;
@@ -141,11 +191,11 @@ export function computeWeeklyCalorieSummary(
     activeMinutes += session.durationMinutes ?? 0;
   }
 
-  const weightKg = latestWeightKg ?? DEFAULT_WEIGHT_KG;
+  const weightKg = params.latestWeightKg ?? getFallbackWeightKg(params.profile);
   const bmrKcalPerDay = estimateDailyBmr(weightKg, {
-    age: profile.age,
-    heightCm: profile.heightCm,
-    sex: profile.biologicalSex,
+    age: params.profile.age,
+    heightCm: params.profile.heightCm ?? getFallbackHeightCm(params.profile),
+    sex: params.profile.biologicalSex,
   });
 
   const restingCaloriesWeek = bmrKcalPerDay * 7;
@@ -157,4 +207,22 @@ export function computeWeeklyCalorieSummary(
     sessionsCount: thisWeek.length,
     activeMinutes,
   };
+}
+
+export function computeWeeklyCalorieSummary(
+  history: WorkoutSessionLog[],
+  latestWeightKg: number | null,
+  profile: UserProfileSettings,
+  now: Date = new Date()
+): WeeklyCalorieSummary {
+  const weekStart = getStartOfIsoWeek(now);
+  const weekEnd = addDaysToIso(weekStart, 6);
+
+  return computeWeeklyCalorieSummaryForRange({
+    history,
+    latestWeightKg,
+    profile,
+    weekStartIso: weekStart,
+    weekEndIso: weekEnd,
+  });
 }

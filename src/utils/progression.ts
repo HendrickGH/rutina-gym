@@ -1,29 +1,14 @@
+import { ALL_EXERCISES_BY_ID } from '../data/routine';
 import type { ExerciseItem, WeightUnit } from '../types/routine';
 import type { ExerciseLastLog } from './storage';
 
 export interface OverloadSuggestion {
-  type: 'baseline' | 'increase_reps' | 'increase_weight';
+  type: 'baseline' | 'increase_reps' | 'increase_weight' | 'consolidate' | 'deload';
   headline: string;
   detail: string;
   targetWeight: number | null;
   targetReps: number;
 }
-
-const ISOLATION_EXERCISE_IDS = new Set([
-  'mar-cable-crossover',
-  'mar-side-lateral-raise',
-  'mar-face-pull',
-  'mar-incline-dumbbell-curl',
-  'mar-triceps-pushdown',
-  'mar-hammer-curls',
-  'jue-standing-calf-raises',
-  'jue-cable-crunch',
-  'sab-straight-arm-pulldown',
-  'sab-preacher-curl',
-  'sab-cable-rope-overhead-triceps-extension',
-  'sab-seated-calf-raise',
-  'sab-standing-cable-wood-chop',
-]);
 
 export function parseRepRange(repsText: string): { min: number; max: number } {
   const match = /(\d+)\s*[–-]\s*(\d+)/.exec(repsText);
@@ -40,26 +25,44 @@ export function parseRepRange(repsText: string): { min: number; max: number } {
   return { min: 10, max: 12 };
 }
 
-export function getWeightIncrement(exerciseId: string, unit: WeightUnit): number {
-  const isIsolation = ISOLATION_EXERCISE_IDS.has(exerciseId);
+/**
+ * Returns the standard progressive-overload weight jump for an exercise
+ * based on whether it is compound or isolation.
+ */
+export function getWeightIncrement(
+  exerciseOrId: Pick<ExerciseItem, 'mechanic'> | string,
+  unit: WeightUnit
+): number {
+  const mechanic =
+    typeof exerciseOrId === 'string'
+      ? ALL_EXERCISES_BY_ID[exerciseOrId]?.mechanic
+      : exerciseOrId.mechanic;
+  const isIsolation = mechanic === 'isolation';
   if (unit === 'lb') {
     return isIsolation ? 2.5 : 5;
   }
   return isIsolation ? 1.5 : 2.5;
 }
 
+export function roundToGymStep(weight: number, unit: WeightUnit): number {
+  const step = unit === 'lb' ? 2.5 : 1.25;
+  return Math.max(step, Math.round(weight / step) * step);
+}
+
 /**
- * Double-progression algorithm:
+ * Double-progression algorithm with effort/RIR awareness:
  * 1. No prior log -> establish base weight inside the lower/mid rep range.
- * 2. All logged sets hit >= top of rep range with a valid weight -> increment weight
- *    and reset target reps to bottom of the range.
- * 3. Otherwise -> keep current working weight and aim for +1 rep on lagging sets.
+ * 2. 3 stalled sessions at RIR 0 -> suggest a ~10% deload to clear fatigue.
+ * 3. All logged sets hit >= top of rep range -> increment weight (or consolidate
+ *    one more session if last session was RIR 0 / at the limit).
+ * 4. Otherwise -> keep current working weight and aim for +1 rep on lagging sets.
  */
 export function computeOverloadSuggestion(
   exercise: ExerciseItem,
   lastLog: ExerciseLastLog | null,
   activeSetsCount: number,
-  unit: WeightUnit
+  unit: WeightUnit,
+  recentLogs: ExerciseLastLog[] = []
 ): OverloadSuggestion {
   const { min: repMin, max: repMax } = parseRepRange(exercise.reps);
 
@@ -92,6 +95,25 @@ export function computeOverloadSuggestion(
   }
 
   const workingWeight = Math.max(...weights);
+
+  if (recentLogs.length >= 3) {
+    const [l0, l1, l2] = recentLogs;
+    const maxW = (log: ExerciseLastLog) =>
+      Math.max(0, ...log.sets.map((s) => s.weight ?? 0));
+    const sameWeight = maxW(l0) > 0 && maxW(l0) === maxW(l1) && maxW(l1) === maxW(l2);
+    const stalledVolume = l0.totalVolume <= l2.totalVolume;
+    if (sameWeight && stalledVolume && l0.effort === 'limit') {
+      const deloadWeight = roundToGymStep(workingWeight * 0.9, unit);
+      return {
+        type: 'deload',
+        headline: `Descarga sugerida: ${deloadWeight} ${unit} × ${repMin} reps`,
+        detail: `Llevas 3 sesiones estancado en ${workingWeight} ${unit} al límite en RIR 0. Baja ~10% hoy para recuperar técnica y fuerza.`,
+        targetWeight: deloadWeight,
+        targetReps: repMin,
+      };
+    }
+  }
+
   const allSetsAtWorkingWeight =
     relevantSets.length >= activeSetsCount &&
     relevantSets.every((s) => s.weight !== null && s.weight >= workingWeight);
@@ -100,7 +122,17 @@ export function computeOverloadSuggestion(
     relevantSets.every((s) => s.reps !== null && s.reps >= repMax);
 
   if (allSetsAtWorkingWeight && allHitRepCeiling) {
-    const step = getWeightIncrement(exercise.id, unit);
+    if (lastLog.effort === 'limit') {
+      return {
+        type: 'consolidate',
+        headline: `Consolidar: ${workingWeight} ${unit} × ${repMax} reps`,
+        detail: `Alcanzaste ${repMax} reps pero al límite en RIR 0. Repite ${workingWeight} ${unit} con mejor margen antes de subir peso.`,
+        targetWeight: workingWeight,
+        targetReps: repMax,
+      };
+    }
+
+    const step = getWeightIncrement(exercise, unit);
     const nextWeight = Math.round((workingWeight + step) * 100) / 100;
     return {
       type: 'increase_weight',
