@@ -9,7 +9,8 @@ Este repositorio contiene la aplicación PWA mobile-first **Rutina Gym** (`React
 
 ## Convenciones técnicas
 
-- **Diseño UI:** mantener tema claro minimalista (`#F6F7F9` fondo, `#FFFFFF` tarjetas, `#111418` texto principal, bordes `1px` `#E2E6EC`), objetivos táctiles `>= 44px` y cero desbordamiento horizontal desde `320px`.
+- **Diseño UI:** seguir estrictamente las reglas y tokens definidos en [design.md](./design.md) (filosofía *Silencio Mineral*: lienzo único `#F8F8F6`, cero tarjetas ni cajas con color de fondo detrás de textos o métricas, inputs estilo libreta `.field-line` `>= 16px`, tipografía `Big Shoulders` + `Instrument Sans` + `JetBrains Mono`, objetivos táctiles `>= 44px` con separación `>= 8px` y cero desbordamiento horizontal desde `320px`).
 - **Sin backend:** toda persistencia se gestiona localmente en `src/utils/storage.ts` y debe mantenerse compatible con versiones previas de `localStorage` y con el formato de respaldo `.json` (`createFullBackupPayload` / `parseAndValidateBackup`).
-- **PWA Offline:** cualquier recurso externo nuevo debe ser cacheado en Workbox (`vite.config.ts`) o incluido en `src/utils/offlineCache.ts`.
+- **PWA Offline:** cualquier recurso externo o fuente local nueva debe ser cacheado en Workbox (`vite.config.ts`) o incluido en `src/utils/offlineCache.ts`.
 - **Verificación:** antes de dar por cerrada cualquier modificación, ejecutar `npm run build` (`tsc --noEmit && vite build`) y validar las vistas afectadas en navegador móvil (`390×844`) y escritorio (`1440×900`).
+- **Commits atómicos:** todo cambio realizado debe seguir las reglas de commits atómicos definidas en [commits.md](./commits.md).
