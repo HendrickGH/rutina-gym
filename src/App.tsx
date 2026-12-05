@@ -24,6 +24,7 @@ import { WarmupBanner } from './components/WarmupBanner';
 import { WorkoutSummaryModal } from './components/WorkoutSummaryModal';
 import {
   ALL_EXERCISES_BY_ID,
+  PHASE_CONFIG,
   PROFILES_LIST,
   TOTAL_EXTERNAL_MEDIA_COUNT,
   createEmptyDayProgress,
@@ -32,6 +33,7 @@ import {
   getRoutineByDayForProfile,
   getWeeklyRoutineForProfile,
 } from './data/routine';
+import { createMockTestState, type MockTestState } from './utils/mockTestData';
 import { useGistSync } from './hooks/useGistSync';
 import { useWorkoutTimers } from './hooks/useWorkoutTimers';
 import type {
@@ -118,7 +120,7 @@ function resolveSessionMinutes(params: {
   manualMinutes?: number;
   activeSeconds: number;
   startedAt?: string | null;
-  category: 'strength' | 'cardio' | 'rest';
+  category: 'strength'|'cardio'|'rest';
   completedSetsCount: number;
 }): number {
   if (params.manualMinutes !== undefined) return params.manualMinutes;
@@ -155,12 +157,25 @@ function updateExerciseSetsCollection(
   return [...warmups, ...workings];
 }
 
-export function App() {
-  const [needsOnboarding, setNeedsOnboarding] = useState<boolean>(
-    () => !hasSelectedProfile()
+export function App({ mockMode = false }: { mockMode?: boolean }) {
+  const mockStoreRef = useRef<MockTestState | null>(null);
+  if (mockMode && !mockStoreRef.current) {
+    mockStoreRef.current = createMockTestState();
+  }
+
+  const profileLabels = useMemo<Record<ProfileId, string>>(
+    () =>
+      mockMode
+        ? {'perfil-1' : 'Usuario 3','perfil-2' : 'Usuario 4'}
+        : {'perfil-1' : 'Hendrick','perfil-2' : 'Ariana'},
+    [mockMode]
+  );
+
+  const [needsOnboarding, setNeedsOnboarding] = useState<boolean>(() =>
+    mockMode ? false : !hasSelectedProfile()
   );
   const [activeProfileId, setActiveProfileId] = useState<ProfileId>(() =>
-    loadActiveProfileId()
+    mockMode ? 'perfil-1' : loadActiveProfileId()
   );
   const loadedProfileRef = useRef<ProfileId>(activeProfileId);
 
@@ -173,36 +188,67 @@ export function App() {
     getDayKeyFromDate()
   );
   const [programContext, setProgramContext] = useState(() =>
-    getAutoProgramContext(activeProfileId)
+    mockMode && mockStoreRef.current
+      ? {
+          weekNumber: mockStoreRef.current['perfil-1'].weekNumber,
+          phase: 'complete' as const,
+          setsCount: PHASE_CONFIG.complete.setsCount,
+          startDateIso: mockStoreRef.current['perfil-1'].startDateIso,
+        }
+      : getAutoProgramContext(activeProfileId)
   );
   const [weeklyProgress, setWeeklyProgress] = useState<WeeklyProgressMap>(() =>
-    loadWeeklyProgress(activeProfileId)
+    mockMode && mockStoreRef.current
+      ? mockStoreRef.current['perfil-1'].weeklyProgress
+      : loadWeeklyProgress(activeProfileId)
   );
   const [profile, setProfile] = useState<UserProfileSettings>(() =>
-    loadProfileSettings(activeProfileId)
+    mockMode && mockStoreRef.current
+      ? mockStoreRef.current['perfil-1'].profile
+      : loadProfileSettings(activeProfileId)
   );
   const [bodyWeightEntries, setBodyWeightEntries] = useState<BodyWeightEntry[]>(
-    () => loadBodyWeightEntries(activeProfileId)
+    () =>
+      mockMode && mockStoreRef.current
+        ? mockStoreRef.current['perfil-1'].bodyWeightEntries
+        : loadBodyWeightEntries(activeProfileId)
   );
   const [bodyMeasurements, setBodyMeasurements] = useState<
     BodyMeasurementEntry[]
-  >(() => loadBodyMeasurements(activeProfileId));
+  >(() =>
+    mockMode && mockStoreRef.current
+      ? mockStoreRef.current['perfil-1'].bodyMeasurements
+      : loadBodyMeasurements(activeProfileId)
+  );
   const [workoutHistory, setWorkoutHistory] = useState<WorkoutSessionLog[]>(() =>
-    loadWorkoutHistory(activeProfileId)
+    mockMode && mockStoreRef.current
+      ? mockStoreRef.current['perfil-1'].workoutHistory
+      : loadWorkoutHistory(activeProfileId)
   );
   const [exerciseNotes, setExerciseNotes] = useState<ExerciseNotesMap>(() =>
-    loadExerciseNotes(activeProfileId)
+    mockMode && mockStoreRef.current
+      ? mockStoreRef.current['perfil-1'].exerciseNotes
+      : loadExerciseNotes(activeProfileId)
   );
   const [exerciseOverrides, setExerciseOverrides] =
-    useState<ExerciseOverridesMap>(() => loadExerciseOverrides(activeProfileId));
+    useState<ExerciseOverridesMap>(() =>
+      mockMode && mockStoreRef.current
+        ? mockStoreRef.current['perfil-1'].exerciseOverrides
+        : loadExerciseOverrides(activeProfileId)
+    );
   const [manualRestDays, setManualRestDays] = useState<string[]>(() =>
-    loadManualRestDays(activeProfileId)
+    mockMode && mockStoreRef.current
+      ? mockStoreRef.current['perfil-1'].manualRestDays
+      : loadManualRestDays(activeProfileId)
   );
   const [outgoingCheer, setOutgoingCheer] = useState<PartnerCheerNote | null>(
-    () => loadPartnerCheer(activeProfileId)
+    () =>
+      mockMode && mockStoreRef.current
+        ? mockStoreRef.current['perfil-1'].outgoingCheer
+        : loadPartnerCheer(activeProfileId)
   );
   const [dismissedCheerIds, setDismissedCheerIds] = useState<string[]>(() =>
-    loadDismissedCheerIds()
+    mockMode ? [] : loadDismissedCheerIds()
   );
 
   const [savedSummarySession, setSavedSummarySession] =
@@ -214,7 +260,7 @@ export function App() {
   const [menuState, setMenuState] = useState<{
     isOpen: boolean;
     tab: ProfileTab;
-  }>({ isOpen: false, tab: 'weight' });
+  }>({ isOpen: false, tab: 'weight'});
 
   const [historyExercise, setHistoryExercise] = useState<ExerciseItem | null>(
     null
@@ -257,53 +303,94 @@ export function App() {
     activeProfileId,
     todayIsoDate,
     selectedDay,
+    persist: !mockMode,
+    initialDailyTimeMetrics:
+      mockMode && mockStoreRef.current
+        ? mockStoreRef.current['perfil-1'].dailyTimeMetrics
+        : undefined,
   });
 
   // Persist profile-scoped states when active profile matches loaded ref
   useEffect(() => {
     if (loadedProfileRef.current !== activeProfileId) return;
+    if (mockMode && mockStoreRef.current) {
+      mockStoreRef.current[activeProfileId].weeklyProgress = weeklyProgress;
+      return;
+    }
     saveWeeklyProgress(weeklyProgress, activeProfileId);
-  }, [weeklyProgress, activeProfileId]);
+  }, [weeklyProgress, activeProfileId, mockMode]);
 
   useEffect(() => {
     if (loadedProfileRef.current !== activeProfileId) return;
+    if (mockMode && mockStoreRef.current) {
+      mockStoreRef.current[activeProfileId].profile = profile;
+      return;
+    }
     saveProfileSettings(profile, activeProfileId);
-  }, [profile, activeProfileId]);
+  }, [profile, activeProfileId, mockMode]);
 
   useEffect(() => {
     if (loadedProfileRef.current !== activeProfileId) return;
+    if (mockMode && mockStoreRef.current) {
+      mockStoreRef.current[activeProfileId].bodyWeightEntries = bodyWeightEntries;
+      return;
+    }
     saveBodyWeightEntries(bodyWeightEntries, activeProfileId);
-  }, [bodyWeightEntries, activeProfileId]);
+  }, [bodyWeightEntries, activeProfileId, mockMode]);
 
   useEffect(() => {
     if (loadedProfileRef.current !== activeProfileId) return;
+    if (mockMode && mockStoreRef.current) {
+      mockStoreRef.current[activeProfileId].bodyMeasurements = bodyMeasurements;
+      return;
+    }
     saveBodyMeasurements(bodyMeasurements, activeProfileId);
-  }, [bodyMeasurements, activeProfileId]);
+  }, [bodyMeasurements, activeProfileId, mockMode]);
 
   useEffect(() => {
     if (loadedProfileRef.current !== activeProfileId) return;
+    if (mockMode && mockStoreRef.current) {
+      mockStoreRef.current[activeProfileId].workoutHistory = workoutHistory;
+      return;
+    }
     saveWorkoutHistory(workoutHistory, activeProfileId);
-  }, [workoutHistory, activeProfileId]);
+  }, [workoutHistory, activeProfileId, mockMode]);
 
   useEffect(() => {
     if (loadedProfileRef.current !== activeProfileId) return;
+    if (mockMode && mockStoreRef.current) {
+      mockStoreRef.current[activeProfileId].exerciseNotes = exerciseNotes;
+      return;
+    }
     saveExerciseNotes(exerciseNotes, activeProfileId);
-  }, [exerciseNotes, activeProfileId]);
+  }, [exerciseNotes, activeProfileId, mockMode]);
 
   useEffect(() => {
     if (loadedProfileRef.current !== activeProfileId) return;
+    if (mockMode && mockStoreRef.current) {
+      mockStoreRef.current[activeProfileId].exerciseOverrides = exerciseOverrides;
+      return;
+    }
     saveExerciseOverrides(exerciseOverrides, activeProfileId);
-  }, [exerciseOverrides, activeProfileId]);
+  }, [exerciseOverrides, activeProfileId, mockMode]);
 
   useEffect(() => {
     if (loadedProfileRef.current !== activeProfileId) return;
+    if (mockMode && mockStoreRef.current) {
+      mockStoreRef.current[activeProfileId].manualRestDays = manualRestDays;
+      return;
+    }
     saveManualRestDays(manualRestDays, activeProfileId);
-  }, [manualRestDays, activeProfileId]);
+  }, [manualRestDays, activeProfileId, mockMode]);
 
   useEffect(() => {
     if (loadedProfileRef.current !== activeProfileId) return;
+    if (mockMode && mockStoreRef.current) {
+      mockStoreRef.current[activeProfileId].outgoingCheer = outgoingCheer;
+      return;
+    }
     savePartnerCheer(outgoingCheer, activeProfileId);
-  }, [outgoingCheer, activeProfileId]);
+  }, [outgoingCheer, activeProfileId, mockMode]);
 
   // Keep today's date & automatic ISO week reset updated if PWA remains open overnight
   useEffect(() => {
@@ -345,6 +432,27 @@ export function App() {
   const reloadProfileState = useCallback(
     (targetProfileId: ProfileId) => {
       loadedProfileRef.current = targetProfileId;
+      if (mockMode && mockStoreRef.current) {
+        const bundle = mockStoreRef.current[targetProfileId];
+        setProgramContext({
+          weekNumber: bundle.weekNumber,
+          phase: 'complete',
+          setsCount: PHASE_CONFIG.complete.setsCount,
+          startDateIso: bundle.startDateIso,
+        });
+        setWeeklyProgress(bundle.weeklyProgress);
+        setProfile(bundle.profile);
+        setBodyWeightEntries(bundle.bodyWeightEntries);
+        setBodyMeasurements(bundle.bodyMeasurements);
+        setWorkoutHistory(bundle.workoutHistory);
+        setExerciseNotes(bundle.exerciseNotes);
+        setExerciseOverrides(bundle.exerciseOverrides);
+        setManualRestDays(bundle.manualRestDays);
+        setOutgoingCheer(bundle.outgoingCheer);
+        reloadTimersForProfile(targetProfileId, bundle.dailyTimeMetrics);
+        setManualDurationByDay({});
+        return;
+      }
       setProgramContext(getAutoProgramContext(targetProfileId));
       setWeeklyProgress(loadWeeklyProgress(targetProfileId));
       setProfile(loadProfileSettings(targetProfileId));
@@ -358,7 +466,7 @@ export function App() {
       reloadTimersForProfile(targetProfileId);
       setManualDurationByDay({});
     },
-    [reloadTimersForProfile]
+    [reloadTimersForProfile, mockMode]
   );
 
   const buildActivePayload = useCallback(
@@ -447,11 +555,13 @@ export function App() {
 
   const handleSwitchDeviceProfile = useCallback(
     (nextProfileId: ProfileId) => {
-      saveActiveProfileId(nextProfileId);
+      if (!mockMode) {
+        saveActiveProfileId(nextProfileId);
+      }
       setActiveProfileId(nextProfileId);
       reloadProfileState(nextProfileId);
     },
-    [reloadProfileState]
+    [reloadProfileState, mockMode]
   );
 
   const handleSyncOffline = useCallback(async () => {
@@ -919,7 +1029,7 @@ export function App() {
   const handleUpdateSetField = (
     exerciseId: string,
     slot: SetSlotTarget,
-    field: 'weight' | 'reps',
+    field: 'weight'|'reps',
     value: number | null
   ) => {
     markLocalMutation();
@@ -1234,7 +1344,7 @@ export function App() {
     }
   };
 
-  const handleAddBodyWeight = (entry: Omit<BodyWeightEntry, 'id'>) => {
+  const handleAddBodyWeight = (entry: Omit<BodyWeightEntry,'id'>) => {
     markLocalMutation();
     const newEntry: BodyWeightEntry = {
       ...entry,
@@ -1251,7 +1361,7 @@ export function App() {
   };
 
   const handleAddBodyMeasurement = (
-    entry: Omit<BodyMeasurementEntry, 'id'>
+    entry: Omit<BodyMeasurementEntry,'id'>
   ) => {
     markLocalMutation();
     const newEntry: BodyMeasurementEntry = {
@@ -1284,6 +1394,19 @@ export function App() {
 
   const handleChangeWeekNumber = (targetWeek: number) => {
     markLocalMutation();
+    if (mockMode && mockStoreRef.current) {
+      mockStoreRef.current[activeProfileId].weekNumber = targetWeek;
+      setProgramContext((prev) => ({
+        ...prev,
+        weekNumber: targetWeek,
+        phase: targetWeek <= 2 ? 'readaptation' : 'complete',
+        setsCount:
+          targetWeek <= 2
+            ? PHASE_CONFIG.readaptation.setsCount
+            : PHASE_CONFIG.complete.setsCount,
+      }));
+      return;
+    }
     setProgramStartWeek(targetWeek, activeProfileId);
     setProgramContext(getAutoProgramContext(activeProfileId));
   };
@@ -1373,7 +1496,7 @@ export function App() {
 
   const buildComparisonDataset = useCallback(
     (pid: ProfileId): ComparisonUserDataset => {
-      const label = pid === 'perfil-1' ? 'Hendrick' : 'Ariana';
+      const label = profileLabels[pid];
       if (pid === activeProfileId) {
         return {
           profileId: pid,
@@ -1387,6 +1510,23 @@ export function App() {
           setsCount,
           hasAnySyncedData:
             workoutHistory.length > 0 || bodyWeightEntries.length > 0,
+        };
+      }
+
+      if (mockMode && mockStoreRef.current) {
+        const mockPartner = mockStoreRef.current[pid];
+        const partnerRoutineByDay = getRoutineByDayForProfile(pid);
+        return {
+          profileId: pid,
+          label,
+          profile: mockPartner.profile,
+          history: mockPartner.workoutHistory,
+          bodyWeightEntries: mockPartner.bodyWeightEntries,
+          manualRestDays: mockPartner.manualRestDays,
+          currentDayRoutine: partnerRoutineByDay[todayKey],
+          currentDayProgress: mockPartner.weeklyProgress[todayKey],
+          setsCount: PHASE_CONFIG.complete.setsCount,
+          hasAnySyncedData: true,
         };
       }
 
@@ -1425,6 +1565,8 @@ export function App() {
       setsCount,
       todayKey,
       partnerDataVersion,
+      mockMode,
+      profileLabels,
     ]
   );
 
@@ -1439,8 +1581,12 @@ export function App() {
 
   const partnerId: ProfileId =
     activeProfileId === 'perfil-1' ? 'perfil-2' : 'perfil-1';
-  const partnerMeta =
+  const basePartnerMeta =
     PROFILES_LIST.find((p) => p.id === partnerId) ?? PROFILES_LIST[1];
+  const partnerMeta = {
+    ...basePartnerMeta,
+    label: profileLabels[partnerId],
+  };
   const partnerDataset =
     partnerId === 'perfil-1' ? hendrickComparison : arianaComparison;
 
@@ -1463,13 +1609,16 @@ export function App() {
   }, [partnerDataset, partnerMeta, todayIsoDate]);
 
   const incomingCheer = useMemo(() => {
-    const raw = loadPartnerCheer(partnerId);
+    const raw =
+      mockMode && mockStoreRef.current
+        ? mockStoreRef.current[partnerId].outgoingCheer
+        : loadPartnerCheer(partnerId);
     if (!raw) return null;
     const yesterdayIso = addDaysToIso(todayIsoDate, -1);
     if (raw.dateIso < yesterdayIso) return null;
     if (dismissedCheerIds.includes(raw.id)) return null;
     return raw;
-  }, [partnerId, todayIsoDate, dismissedCheerIds, partnerDataVersion]);
+  }, [partnerId, todayIsoDate, dismissedCheerIds, partnerDataVersion, mockMode]);
 
   const nextRestTrainingDay = useMemo(() => {
     const nextKey: DayKey = selectedDay === 'mie' ? 'jue' : 'lun';
@@ -1480,8 +1629,7 @@ export function App() {
     };
   }, [activeRoutineByDay, selectedDay]);
 
-  const activeProfileLabel =
-    PROFILES_LIST.find((p) => p.id === activeProfileId)?.label ?? 'Usuario';
+  const activeProfileLabel = profileLabels[activeProfileId];
 
   if (needsOnboarding) {
     return <ProfileOnboardingGate onSelectProfile={handleCompleteOnboarding} />;
@@ -1508,15 +1656,55 @@ export function App() {
           activeTimer ? 'pb-40 sm:pb-32' : 'pb-14',
         ].join(' ')}
       >
+        {mockMode && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+            <div className="pl-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C25E00]">
+                Vista Mock · /test
+              </p>
+              <p className="text-[13px] text-[var(--ink-secondary)]">
+                Historial simulado de 3 meses (13 semanas) sin tocar tus datos reales
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {(['perfil-1','perfil-2'] as const).map((pid) => {
+                const isActive = activeProfileId === pid;
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => handleSwitchDeviceProfile(pid)}
+                    className={[
+                      'tactile-btn min-h-[44px] rounded-lg px-3 text-[13px] font-semibold transition-colors',
+                      isActive
+                        ? 'border border-[#111315] bg-[#111315] text-white'
+                        : 'btn-ghost',
+                    ].join(' ')}
+                  >
+                    {profileLabels[pid]}
+                  </button>
+                );
+              })}
+              <a
+                href="/"
+                className="tactile-btn btn-ghost min-h-[44px] px-2.5 text-[12px] font-medium"
+              >
+                Salir
+              </a>
+            </div>
+          </div>
+        )}
+
         {incomingCheer && (
           <div
             role="status"
-            className="flex items-center justify-between gap-2 border-b border-[var(--divider-hairline)] pb-4"
+            className="flex items-center justify-between gap-2 pb-4"
           >
             <button
               type="button"
-              onClick={() => setMenuState({ isOpen: true, tab: 'compare' })}
-              className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 border-l-2 border-[#C25E00] pl-3 text-left"
+              onClick={() => setMenuState({ isOpen: true, tab: 'compare'})}
+              className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 pl-3 text-left"
             >
               <span className="text-[18px] leading-none" aria-hidden="true">
                 {incomingCheer.emoji}
@@ -1524,7 +1712,7 @@ export function App() {
               <span className="min-w-0 text-[13px] text-[var(--ink-primary)]">
                 <strong className="font-semibold text-[#C25E00]">
                   {partnerMeta.label}:
-                </strong>{' '}
+                </strong>{''}
                 {incomingCheer.message}
               </span>
               <Sparkles
@@ -1741,7 +1929,7 @@ export function App() {
         )}
 
         <footer className="pt-2 text-center text-[13px] text-[var(--ink-secondary)]">
-          Progreso local · Fotos vía{' '}
+          Progreso local · Fotos vía{''}
           <a
             href="https://github.com/yuhonas/free-exercise-db"
             target="_blank"
@@ -1749,8 +1937,8 @@ export function App() {
             className="underline decoration-[#CBD2DC] underline-offset-2 hover:text-[#111418]"
           >
             free-exercise-db
-          </a>{' '}
-          y GIFs vía{' '}
+          </a>{''}
+          y GIFs vía{''}
           <a
             href="https://github.com/hasaneyldrm/exercises-dataset"
             target="_blank"
@@ -1797,6 +1985,7 @@ export function App() {
         isOpen={menuState.isOpen}
         initialTab={menuState.tab}
         activeProfileId={activeProfileId}
+        profileLabels={mockMode ? profileLabels : undefined}
         todayKey={todayKey}
         weeklyRoutine={activeWeeklyRoutine}
         profile={profile}
@@ -1858,11 +2047,11 @@ export function App() {
         profileLabel={activeProfileLabel}
         onOpenCalendar={() => {
           setSavedSummarySession(null);
-          setMenuState({ isOpen: true, tab: 'calendar' });
+          setMenuState({ isOpen: true, tab: 'calendar'});
         }}
         onOpenBodyMap={() => {
           setSavedSummarySession(null);
-          setMenuState({ isOpen: true, tab: 'body' });
+          setMenuState({ isOpen: true, tab: 'body'});
         }}
         onClose={() => setSavedSummarySession(null)}
       />

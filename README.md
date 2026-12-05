@@ -59,6 +59,7 @@ Aplicación web mobile-first (**React 19 + TypeScript + Vite 8 + Tailwind CSS v4
 - **Base de datos segura en GitHub Gist (`Menú → Ajustes`):** archivos aislados por usuario (`hendrick.json` para Hendrick y `ariana.json` para Ariana). Cada dispositivo sube **únicamente su propio archivo** para evitar sobrescribir los datos de la pareja, realiza auto-pull silencioso con caché `ETag` (`If-None-Match`) y combina historiales mediante `mergeBackupPayloads` sin perder sesiones locales. Si no hay red, guarda la cola pendiente en `rutina_gym_gist_pending_v1` y reintenta al reconectar.
   > **Nota de seguridad:** evita definir `VITE_GIST_TOKEN` al desplegar en hosting público porque Vite incrusta variables `VITE_*` en el bundle del cliente; en despliegues públicos ingresa el token directamente desde `Menú → Ajustes` en cada teléfono.
 - **Pantalla activa (`Wake Lock`) y respaldo `.json` (`Menú → Ajustes`):** medidor de espacio en `localStorage`, exportación e importación completa `.json` (incluyendo métricas diarias de tiempo, personalizaciones, medidas corporales y mensajes de ánimo).
+- **Vista Mock de demostración (`/test`):** ruta aislada en memoria (sin lectura ni escritura en `localStorage` ni sincronización Gist) con **Usuario 3** y **Usuario 4** usando las mismas rutinas y **3 meses (13 semanas)** de historial simulado (sesiones, cargas progresivas, peso corporal, medidas y comparativa de pareja).
 
 ---
 

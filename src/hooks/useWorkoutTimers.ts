@@ -21,7 +21,7 @@ export interface ActiveRestTimerState {
   exerciseName: string;
   totalSeconds: number;
   remainingSeconds: number;
-  status: 'running' | 'paused' | 'done';
+  status: 'running'|'paused'|'done';
   endsAt: number | null;
 }
 
@@ -31,12 +31,20 @@ export function useWorkoutTimers(params: {
   activeProfileId: ProfileId;
   todayIsoDate: string;
   selectedDay: DayKey;
+  persist?: boolean;
+  initialDailyTimeMetrics?: DailyTimeMetricsMap;
 }) {
-  const { activeProfileId, todayIsoDate, selectedDay } = params;
+  const {
+    activeProfileId,
+    todayIsoDate,
+    selectedDay,
+    persist = true,
+    initialDailyTimeMetrics,
+  } = params;
   const loadedProfileRef = useRef<ProfileId>(activeProfileId);
 
   const [dailyTimeMetrics, setDailyTimeMetrics] = useState<DailyTimeMetricsMap>(
-    () => loadDailyTimeMetrics(activeProfileId)
+    () => initialDailyTimeMetrics ?? loadDailyTimeMetrics(activeProfileId)
   );
   const [activeTimer, setActiveTimer] = useState<ActiveRestTimerState | null>(
     null
@@ -46,17 +54,21 @@ export function useWorkoutTimers(params: {
     null
   );
 
-  const reloadTimersForProfile = useCallback((targetProfileId: ProfileId) => {
-    loadedProfileRef.current = targetProfileId;
-    setDailyTimeMetrics(loadDailyTimeMetrics(targetProfileId));
-    setActiveTimer(null);
-    restWindowRef.current = null;
-  }, []);
+  const reloadTimersForProfile = useCallback(
+    (targetProfileId: ProfileId, overrideMetrics?: DailyTimeMetricsMap) => {
+      loadedProfileRef.current = targetProfileId;
+      setDailyTimeMetrics(overrideMetrics ?? loadDailyTimeMetrics(targetProfileId));
+      setActiveTimer(null);
+      restWindowRef.current = null;
+    },
+    []
+  );
 
   useEffect(() => {
+    if (!persist) return;
     if (loadedProfileRef.current !== activeProfileId) return;
     saveDailyTimeMetrics(dailyTimeMetrics, activeProfileId);
-  }, [dailyTimeMetrics, activeProfileId]);
+  }, [dailyTimeMetrics, activeProfileId, persist]);
 
   const currentDailyMetricKey = getDailyTimeMetricKey(todayIsoDate, selectedDay);
   const currentDailyTimeMetric: DailyTimeMetrics = dailyTimeMetrics[
