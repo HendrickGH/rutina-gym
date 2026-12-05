@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'Rutina Gym',
         description:
           'Seguimiento diario mobile-first de rutina de gimnasio con series, descanso y guías visuales offline.',
-        theme_color: '#F6F7F9',
-        background_color: '#F6F7F9',
+        theme_color: '#F8F8F6',
+        background_color: '#F8F8F6',
         display: 'standalone',
         orientation: 'portrait',
         lang: 'es',
@@ -38,7 +38,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,ttf}'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
@@ -93,7 +93,7 @@ export default defineConfig({
             options: {
               cacheName: 'exercise-gifs-v1',
               expiration: {
-                maxEntries: 100,
+                maxEntries: 120,
                 maxAgeSeconds: 60 * 60 * 24 * 90,
               },
               cacheableResponse: {
