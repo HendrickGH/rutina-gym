@@ -44,7 +44,7 @@ export function DayNav({
   children,
 }: DayNavProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--divider-hairline)] bg-[#F8F8F6]/95 backdrop-blur-md">
+    <header className="bg-[var(--bg-canvas)]">
       <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-2.5 sm:px-6 lg:max-w-5xl">
         {/* Top Bar: Condensed Athletic Wordmark + Ghost Controls */}
         <div className="mb-2.5 flex items-center justify-between gap-2">

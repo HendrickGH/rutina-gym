@@ -72,7 +72,7 @@ export function RoutinePinnedStatus({
   const unitLabel = day.category === 'cardio' ? 'bloques' : 'ejercicios';
 
   return (
-    <div className="mt-2.5 border-t border-[var(--divider-hairline)] pt-2.5">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Timer

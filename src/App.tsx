@@ -1645,18 +1645,24 @@ export function App({ mockMode = false }: { mockMode?: boolean }) {
         weeklyProgress={weeklyProgress}
         partnerPulse={partnerPulse}
         onSelectDay={setSelectedDay}
-        onOpenMenu={() => setMenuState({ isOpen: true, tab: 'weight'})}
-        onOpenCompare={() => setMenuState({ isOpen: true, tab: 'compare'})}
-      >
-        <RoutinePinnedStatus
-          day={currentRoutine}
-          stats={dayStats}
-          dailyTimeMetric={currentDailyTimeMetric}
-          isRestTimerRunning={activeTimer?.status === 'running'}
-          onToggleRoutineTimer={toggleRoutineTimer}
-          onResetRoutineTimer={resetRoutineTimer}
-        />
-      </DayNav>
+        onOpenMenu={() => setMenuState({ isOpen: true, tab: 'weight' })}
+        onOpenCompare={() => setMenuState({ isOpen: true, tab: 'compare' })}
+      />
+
+      {currentRoutine.category !== 'rest' && dayStats.totalCount > 0 && (
+        <div className="sticky top-0 z-30 bg-[#F8F8F6]/95 backdrop-blur-md">
+          <div className="mx-auto w-full max-w-2xl px-4 py-2.5 sm:px-6 lg:max-w-5xl">
+            <RoutinePinnedStatus
+              day={currentRoutine}
+              stats={dayStats}
+              dailyTimeMetric={currentDailyTimeMetric}
+              isRestTimerRunning={activeTimer?.status === 'running'}
+              onToggleRoutineTimer={toggleRoutineTimer}
+              onResetRoutineTimer={resetRoutineTimer}
+            />
+          </div>
+        </div>
+      )}
 
       <main
         id="main-content"
